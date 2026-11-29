@@ -96,19 +96,35 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
 
     public string Title { get; private set; }
 
-    public string[] DayPresets { get; } = ["Every day", "Weekdays", "Weekend"];
-
     [ObservableProperty]
     private string _name = string.Empty;
+
+    [ObservableProperty]
+    private bool _monday = true;
+
+    [ObservableProperty]
+    private bool _tuesday = true;
+
+    [ObservableProperty]
+    private bool _wednesday = true;
+
+    [ObservableProperty]
+    private bool _thursday = true;
+
+    [ObservableProperty]
+    private bool _friday = true;
+
+    [ObservableProperty]
+    private bool _saturday;
+
+    [ObservableProperty]
+    private bool _sunday;
 
     [ObservableProperty]
     private RouteOption? _selectedRoute;
 
     [ObservableProperty]
     private DirectionOption? _selectedDirection;
-
-    [ObservableProperty]
-    private int _dayPresetIndex = 1;
 
     [ObservableProperty]
     private TimeSpan _startTime;
@@ -175,7 +191,7 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
                     OnPropertyChanged(nameof(Title));
 
                     Name = _existing.Name;
-                    DayPresetIndex = PresetFor(_existing.Days);
+                    ApplyDays(_existing.Days);
                     StartTime = TimeSpan.FromMinutes(_existing.WindowStartMinutes);
                     EndTime = TimeSpan.FromMinutes(_existing.WindowEndMinutes);
                     LeadMinutes = _existing.LeadMinutes;
@@ -428,7 +444,7 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
         watch.BoardingStopId = boarding.Stop.Id;
         watch.BoardingStopName = boarding.Name;
         watch.BoardingSequence = boarding.StopTime.Sequence;
-        watch.Days = PresetFor(DayPresetIndex);
+        watch.Days = SelectedDays();
         watch.WindowStartMinutes = (int)StartTime.TotalMinutes;
         watch.WindowEndMinutes = (int)EndTime.TotalMinutes;
         watch.LeadMinutes = LeadMinutes;
@@ -475,17 +491,27 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
         }
     }
 
-    private static WeekdayFlags PresetFor(int index) => index switch
+    private void ApplyDays(WeekdayFlags days)
     {
-        0 => WeekdayFlags.EveryDay,
-        2 => WeekdayFlags.Weekend,
-        _ => WeekdayFlags.Weekdays,
-    };
+        Monday = days.HasFlag(WeekdayFlags.Monday);
+        Tuesday = days.HasFlag(WeekdayFlags.Tuesday);
+        Wednesday = days.HasFlag(WeekdayFlags.Wednesday);
+        Thursday = days.HasFlag(WeekdayFlags.Thursday);
+        Friday = days.HasFlag(WeekdayFlags.Friday);
+        Saturday = days.HasFlag(WeekdayFlags.Saturday);
+        Sunday = days.HasFlag(WeekdayFlags.Sunday);
+    }
 
-    private static int PresetFor(WeekdayFlags days) => days switch
+    private WeekdayFlags SelectedDays()
     {
-        WeekdayFlags.EveryDay => 0,
-        WeekdayFlags.Weekend => 2,
-        _ => 1,
-    };
+        var days = WeekdayFlags.None;
+        if (Monday) days |= WeekdayFlags.Monday;
+        if (Tuesday) days |= WeekdayFlags.Tuesday;
+        if (Wednesday) days |= WeekdayFlags.Wednesday;
+        if (Thursday) days |= WeekdayFlags.Thursday;
+        if (Friday) days |= WeekdayFlags.Friday;
+        if (Saturday) days |= WeekdayFlags.Saturday;
+        if (Sunday) days |= WeekdayFlags.Sunday;
+        return days;
+    }
 }

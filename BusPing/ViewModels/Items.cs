@@ -84,13 +84,28 @@ public sealed class WatchCardViewModel
 
     public bool Enabled => Watch.Enabled;
 
-    private static string DescribeDays(WeekdayFlags days) => days switch
+    private static string DescribeDays(WeekdayFlags days)
     {
-        WeekdayFlags.EveryDay => "every day",
-        WeekdayFlags.Weekdays => "weekdays",
-        WeekdayFlags.Weekend => "weekends",
-        _ => days.ToString(),
-    };
+        if (days == WeekdayFlags.EveryDay)
+        {
+            return "every day";
+        }
+
+        if (days == WeekdayFlags.None)
+        {
+            return "no days selected";
+        }
+
+        var names = new List<string>(7);
+        if (days.HasFlag(WeekdayFlags.Monday)) names.Add("Mon");
+        if (days.HasFlag(WeekdayFlags.Tuesday)) names.Add("Tue");
+        if (days.HasFlag(WeekdayFlags.Wednesday)) names.Add("Wed");
+        if (days.HasFlag(WeekdayFlags.Thursday)) names.Add("Thu");
+        if (days.HasFlag(WeekdayFlags.Friday)) names.Add("Fri");
+        if (days.HasFlag(WeekdayFlags.Saturday)) names.Add("Sat");
+        if (days.HasFlag(WeekdayFlags.Sunday)) names.Add("Sun");
+        return string.Join(", ", names);
+    }
 }
 
 /// <summary>Display wrapper for a fired alert in history.</summary>

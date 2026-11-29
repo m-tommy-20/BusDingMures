@@ -69,11 +69,43 @@
 
         <VerticalStackLayout Grid.Row="5" Spacing="6">
             <BoxView HeightRequest="1" Opacity="0.15" />
+            <Label Text="Active days" FontSize="12" Opacity="0.75" />
+            <FlexLayout Wrap="Wrap" JustifyContent="Start" AlignItems="Center">
+                <HorizontalStackLayout Margin="0,0,8,0">
+                    <CheckBox IsChecked="{Binding Monday}" />
+                    <Label Text="Mon" FontSize="12" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <HorizontalStackLayout Margin="0,0,8,0">
+                    <CheckBox IsChecked="{Binding Tuesday}" />
+                    <Label Text="Tue" FontSize="12" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <HorizontalStackLayout Margin="0,0,8,0">
+                    <CheckBox IsChecked="{Binding Wednesday}" />
+                    <Label Text="Wed" FontSize="12" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <HorizontalStackLayout Margin="0,0,8,0">
+                    <CheckBox IsChecked="{Binding Thursday}" />
+                    <Label Text="Thu" FontSize="12" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <HorizontalStackLayout Margin="0,0,8,0">
+                    <CheckBox IsChecked="{Binding Friday}" />
+                    <Label Text="Fri" FontSize="12" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <HorizontalStackLayout Margin="0,0,8,0">
+                    <CheckBox IsChecked="{Binding Saturday}" />
+                    <Label Text="Sat" FontSize="12" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+                <HorizontalStackLayout>
+                    <CheckBox IsChecked="{Binding Sunday}" />
+                    <Label Text="Sun" FontSize="12" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+            </FlexLayout>
+
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                <Picker Grid.Column="0"
-                        ItemsSource="{Binding DayPresets}"
-                        SelectedIndex="{Binding DayPresetIndex}"
-                        Title="Days" />
+                <Label Grid.Column="0"
+                       Text="{Binding LeadMinutes, StringFormat='Lead time: {0} min'}"
+                       FontSize="12"
+                       VerticalOptions="Center" />
                 <Stepper Grid.Column="1"
                          Minimum="1"
                          Maximum="30"
