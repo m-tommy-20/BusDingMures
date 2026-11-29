@@ -9,6 +9,15 @@ namespace BusPing.ViewModels;
 
 public sealed record RouteOption(string Id, string ShortName, string Label);
 
+/// <summary>A scheduled departure from the boarding stop.</summary>
+public sealed record DepartureOption(int Minutes, string Label, string TripId);
+
+public sealed class SelectedDeparture
+{
+    public int Minutes { get; init; }
+    public string Label => $"{Minutes / 60:00}:{Minutes % 60:00}";
+}
+
 /// <summary>One stop in the editor's timeline, with selection state.</summary>
 public sealed partial class EditorStopViewModel : ObservableObject
 {
@@ -21,7 +30,10 @@ public sealed partial class EditorStopViewModel : ObservableObject
         StopTime = stopTime;
         Stop = stop;
         IsIncoming = isIncoming;
+        _time = FormatTime(stopTime);
     }
+
+    private string _time;
 
     public StopTime StopTime { get; }
     public Stop Stop { get; }
@@ -29,7 +41,17 @@ public sealed partial class EditorStopViewModel : ObservableObject
 
     public string Name => Stop.Name;
     public string DisplayName => IsIncoming ? $"{Stop.Name}  (incoming)" : Stop.Name;
-    public string Time => $"{StopTime.Arrival.Hours:00}:{StopTime.Arrival.Minutes:00}";
+    public string Time => _time;
+
+    /// <summary>Updates the displayed time to the run the user selected.</summary>
+    public void Retime(StopTime stopTime)
+    {
+        _time = FormatTime(stopTime);
+        OnPropertyChanged(nameof(Time));
+    }
+
+    private static string FormatTime(StopTime stopTime) =>
+        $"{stopTime.Arrival.Hours:00}:{stopTime.Arrival.Minutes:00}";
 
     public bool IsBoarding
     {
@@ -141,11 +163,19 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
     [ObservableProperty]
     private string _selectionSummary = "Pick a line, then choose your boarding stop.";
 
+    [ObservableProperty]
+    private DepartureOption? _selectedDepartureOption;
+
     public ObservableCollection<RouteOption> Routes { get; } = [];
 
     public ObservableCollection<DirectionOption> Directions { get; } = [];
 
     public ObservableCollection<EditorStopViewModel> Stops { get; } = [];
+
+    /// <summary>Times the selected line departs from the chosen boarding stop.</summary>
+    public ObservableCollection<DepartureOption> AvailableDepartures { get; } = [];
+
+    public ObservableCollection<SelectedDeparture> SelectedDepartures { get; } = [];
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
@@ -294,6 +324,40 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
             }
 
             RefreshSelectionState();
+            RestoreDepartures(_existing.DepartureMinutes);
+        }
+    }
+
+    /// <summary>
+    /// Re-selects saved departure times, snapping each to the closest current
+    /// schedule entry (the feed changes a few times a year).
+    /// </summary>
+    private void RestoreDepartures(IReadOnlyList<int> saved)
+    {
+        foreach (var minute in saved)
+        {
+            var option = AvailableDepartures.FirstOrDefault(o => o.Minutes == minute)
+                         ?? AvailableDepartures
+                             .OrderBy(o => Math.Abs(o.Minutes - minute))
+                             .FirstOrDefault();
+
+            if (option is null || Math.Abs(option.Minutes - minute) > 30)
+            {
+                continue;
+            }
+
+            if (SelectedDepartures.All(d => d.Minutes != option.Minutes))
+            {
+                SelectedDepartures.Add(new SelectedDeparture { Minutes = option.Minutes });
+            }
+        }
+
+        ResortDepartures();
+
+        if (SelectedDepartures.Count > 0 &&
+            AvailableDepartures.FirstOrDefault(o => o.Minutes == SelectedDepartures[0].Minutes) is { } first)
+        {
+            RetimeTimeline(first.TripId);
         }
     }
 
@@ -343,6 +407,11 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
             return;
         }
 
+        if (notify)
+        {
+            SelectedDepartures.Clear();
+        }
+
         foreach (var item in _forwardStops)
         {
             item.IsBoarding = item == stop;
@@ -352,12 +421,121 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
             }
         }
 
+        BuildDepartures(stop);
         RefreshSelectionState();
 
         if (notify)
         {
             SelectionSummary = $"Boarding at {stop.Name} ({stop.Time}). " +
                                "Now pick stops before it to be warned at.";
+        }
+    }
+
+    private void BuildDepartures(EditorStopViewModel boarding)
+    {
+        AvailableDepartures.Clear();
+        SelectedDepartureOption = null;
+
+        if (_data is null || SelectedRoute is null || SelectedDirection is null)
+        {
+            return;
+        }
+
+        var byTime = new SortedDictionary<int, DepartureOption>();
+        foreach (var trip in _data.Trips.Values.Where(t =>
+                     t.RouteId == SelectedRoute.Id &&
+                     t.DirectionId == SelectedDirection.DirectionId))
+        {
+            var call = FindCall(_data.StopTimes(trip.Id), boarding.Stop.Id, boarding.StopTime.Sequence);
+            if (call is null || call.DepartureSeconds <= 0)
+            {
+                continue;
+            }
+
+            var minutes = call.DepartureSeconds / 60 % (24 * 60);
+            byTime.TryAdd(minutes, new DepartureOption(
+                minutes, $"{minutes / 60:00}:{minutes % 60:00}", trip.Id));
+        }
+
+        foreach (var option in byTime.Values)
+        {
+            AvailableDepartures.Add(option);
+        }
+
+        SelectedDepartureOption = AvailableDepartures.FirstOrDefault();
+    }
+
+    private static StopTime? FindCall(
+        IReadOnlyList<StopTime> calls, string stopId, int preferredSequence)
+    {
+        return calls
+            .Where(c => c.StopId == stopId)
+            .OrderBy(c => Math.Abs(c.Sequence - preferredSequence))
+            .ThenBy(c => c.Sequence)
+            .FirstOrDefault();
+    }
+
+    [RelayCommand]
+    private void AddDeparture()
+    {
+        if (SelectedDepartureOption is not { } option ||
+            SelectedDepartures.Any(d => d.Minutes == option.Minutes))
+        {
+            return;
+        }
+
+        SelectedDepartures.Add(new SelectedDeparture { Minutes = option.Minutes });
+        ResortDepartures();
+
+        if (SelectedDepartures.Count == 1)
+        {
+            RetimeTimeline(option.TripId);
+        }
+
+        HasError = false;
+        StatusMessage = string.Empty;
+    }
+
+    [RelayCommand]
+    private void RemoveDeparture(SelectedDeparture? departure)
+    {
+        if (departure is null)
+        {
+            return;
+        }
+
+        SelectedDepartures.Remove(departure);
+        ResortDepartures();
+
+        if (SelectedDepartures.Count > 0 &&
+            AvailableDepartures.FirstOrDefault(o => o.Minutes == SelectedDepartures[0].Minutes) is { } first)
+        {
+            RetimeTimeline(first.TripId);
+        }
+    }
+
+    private void ResortDepartures()
+    {
+        var sorted = SelectedDepartures.OrderBy(d => d.Minutes).ToList();
+        SelectedDepartures.Clear();
+        foreach (var item in sorted)
+        {
+            SelectedDepartures.Add(item);
+        }
+    }
+
+    /// <summary>Shows stop times for the selected run instead of the first one.</summary>
+    private void RetimeTimeline(string tripId)
+    {
+        if (_data is null)
+        {
+            return;
+        }
+
+        var calls = _data.StopTimes(tripId);
+        for (var i = 0; i < _forwardStops.Count && i < calls.Count; i++)
+        {
+            _forwardStops[i].Retime(calls[i]);
         }
     }
 
@@ -426,10 +604,10 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
             return;
         }
 
-        if (EndTime <= StartTime)
+        if (SelectedDepartures.Count == 0)
         {
             HasError = true;
-            StatusMessage = "The watch window must end after it starts.";
+            StatusMessage = "Select at least one exact departure from your boarding stop.";
             return;
         }
 
@@ -445,8 +623,14 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
         watch.BoardingStopName = boarding.Name;
         watch.BoardingSequence = boarding.StopTime.Sequence;
         watch.Days = SelectedDays();
-        watch.WindowStartMinutes = (int)StartTime.TotalMinutes;
-        watch.WindowEndMinutes = (int)EndTime.TotalMinutes;
+        watch.DepartureMinutes = SelectedDepartures
+            .Select(d => d.Minutes)
+            .OrderBy(m => m)
+            .ToList();
+
+        // Keep the legacy window in sync for display and older builds.
+        watch.WindowStartMinutes = Math.Max(0, watch.DepartureMinutes[0] - 45);
+        watch.WindowEndMinutes = Math.Min(1439, watch.DepartureMinutes[^1] + 90);
         watch.LeadMinutes = LeadMinutes;
         watch.AlertStops = alerts
             .Select((item, index) => new WatchAlertStop

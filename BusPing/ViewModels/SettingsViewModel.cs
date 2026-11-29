@@ -9,11 +9,14 @@ public sealed partial class SettingsViewModel : BaseViewModel
 {
     private readonly ISettingsService _settings;
     private readonly IGtfsService _gtfs;
+    private readonly IWatchScheduleSynchronizer _scheduleSync;
 
-    public SettingsViewModel(ISettingsService settings, IGtfsService gtfs)
+    public SettingsViewModel(
+        ISettingsService settings, IGtfsService gtfs, IWatchScheduleSynchronizer scheduleSync)
     {
         _settings = settings;
         _gtfs = gtfs;
+        _scheduleSync = scheduleSync;
 
         var current = settings.Current;
         _themeIndex = (int)current.Theme;
@@ -81,7 +84,9 @@ public sealed partial class SettingsViewModel : BaseViewModel
         try
         {
             var data = await _gtfs.LoadAsync(forceRefresh: true);
-            ScheduleStatus = $"Updated: {data.Routes.Count} lines · {data.Stops.Count} stops";
+            var snapped = await _scheduleSync.SnapToCurrentScheduleAsync();
+            ScheduleStatus = $"Updated: {data.Routes.Count} lines · {data.Stops.Count} stops" +
+                             (snapped > 0 ? $" · {snapped} watch schedule(s) re-aligned" : string.Empty);
             HasError = false;
         }
         catch (Exception ex)

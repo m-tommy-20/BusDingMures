@@ -64,6 +64,12 @@ public sealed class WatchRule
     /// <summary>Default lead time for MinutesBefore triggers.</summary>
     public int LeadMinutes { get; set; } = 5;
 
+    /// <summary>
+    /// Exact scheduled departures from the boarding stop, as minutes after
+    /// midnight. Empty means the watch uses the older window-based behaviour.
+    /// </summary>
+    public List<int> DepartureMinutes { get; set; } = [];
+
     public int CooldownMinutes { get; set; } = 10;
 
     public List<WatchAlertStop> AlertStops { get; set; } = [];
@@ -94,6 +100,16 @@ public sealed class WatchRule
         }
 
         var minutes = localNow.Hour * 60 + localNow.Minute;
+
+        if (DepartureMinutes.Count > 0)
+        {
+            // Departure-based watches are active from shortly before the first
+            // run (to catch the incoming bus) until well after the last one.
+            var first = DepartureMinutes.Min();
+            var last = DepartureMinutes.Max();
+            return minutes >= Math.Max(0, first - 45) && minutes <= Math.Min(1439, last + 90);
+        }
+
         return minutes >= WindowStartMinutes && minutes < WindowEndMinutes;
     }
 }

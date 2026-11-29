@@ -63,50 +63,59 @@ public sealed class BusWatchForegroundService : Service
 
     private async Task RunAsync(CancellationToken cancellationToken)
     {
-        var services = IPlatformApplication.Current?.Services;
-        var engine = services?.GetService<IAlertEngine>();
-        var settings = services?.GetService<ISettingsService>();
-        var notifications = services?.GetService<INotificationService>();
-
-        if (engine is null)
+        try
         {
-            StopSelf();
-            return;
-        }
+            var services = IPlatformApplication.Current?.Services;
+            var engine = services?.GetService<IAlertEngine>();
+            var settings = services?.GetService<ISettingsService>();
+            var notifications = services?.GetService<INotificationService>();
 
-        var delay = TimeSpan.FromSeconds(settings?.Current.PollSeconds ?? 10);
-
-        while (!cancellationToken.IsCancellationRequested)
-        {
-            try
+            if (engine is null)
             {
-                await engine.TickAsync(cancellationToken);
+                StopSelf();
+                return;
+            }
 
-                if (notifications is not null)
+            var delay = TimeSpan.FromSeconds(settings?.Current.PollSeconds ?? 10);
+
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                try
                 {
-                    await notifications.UpdateStatusAsync(
-                        $"Last check {DateTime.Now:HH:mm:ss} · tap to open", cancellationToken);
+                    await engine.TickAsync(cancellationToken);
+
+                    if (notifications is not null)
+                    {
+                        await notifications.UpdateStatusAsync(
+                            $"Last check {DateTime.Now:HH:mm:ss} · tap to open", cancellationToken);
+                    }
+
+                    delay = TimeSpan.FromSeconds(settings?.Current.PollSeconds ?? 10);
+                }
+                catch (System.OperationCanceledException)
+                {
+                    break;
+                }
+                catch (Exception)
+                {
+                    delay = TimeSpan.FromSeconds(Math.Min(delay.TotalSeconds * 2, 60));
                 }
 
-                delay = TimeSpan.FromSeconds(settings?.Current.PollSeconds ?? 10);
+                try
+                {
+                    await Task.Delay(delay, cancellationToken);
+                }
+                catch (System.OperationCanceledException)
+                {
+                    break;
+                }
             }
-            catch (System.OperationCanceledException)
-            {
-                break;
-            }
-            catch (Exception)
-            {
-                delay = TimeSpan.FromSeconds(Math.Min(delay.TotalSeconds * 2, 60));
-            }
-
-            try
-            {
-                await Task.Delay(delay, cancellationToken);
-            }
-            catch (System.OperationCanceledException)
-            {
-                break;
-            }
+        }
+        catch (ObjectDisposedException)
+        {
+            // The app was replaced or its container torn down while the service
+            // was restarting; there is nothing left to watch.
+            StopSelf();
         }
     }
 

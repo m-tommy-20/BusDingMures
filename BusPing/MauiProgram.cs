@@ -26,6 +26,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<IAlertHistoryRepository, JsonAlertHistoryRepository>();
         builder.Services.AddSingleton<ISettingsService, SettingsService>();
         builder.Services.AddSingleton<IEtaService, EtaService>();
+        builder.Services.AddSingleton<IWatchScheduleSynchronizer, WatchScheduleSynchronizer>();
         builder.Services.AddSingleton<IAlertEngine, AlertEngine>();
         builder.Services.AddSingleton<INotificationService, BusPing.Services.Android.AndroidNotificationService>();
         builder.Services.AddSingleton<IWatchHost, BusPing.Services.Android.AndroidWatchHost>();

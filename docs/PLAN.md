@@ -596,7 +596,12 @@ Working and building (`net10.0-android`):
 - GTFS download/cache/parse (`GtfsParser`), live polling with gzip, timeouts and
   a last-known-good cache (`LiveFeedParser`).
 - Watch editor: line → direction → stop timeline, boarding stop, warning stops
-  with "must be before boarding" validation, days/window/lead settings.
+  with "must be before boarding" validation, per-weekday selection, exact
+  departures from the boarding stop, days/window/lead settings.
+- Exact departures: a watch stores one or more scheduled departure times from
+  the boarding stop; the engine only alerts for buses whose predicted arrival
+  matches one of them (±10 min). Saved times are re-aligned to the current GTFS
+  on app start, so a timetable change does not silently kill a watch.
 - Incoming-run warnings: when boarding within the first three stops, the last
   three stops of the opposite run (the bus that becomes yours at the terminus)
   can be selected as warnings too.

@@ -78,11 +78,22 @@ public sealed class WatchCardViewModel
         ? "No warning stops selected"
         : "Warn at " + string.Join(", ", Watch.AlertStops.OrderBy(a => a.StopSequence).Select(a => a.StopName));
 
-    public string WindowText =>
-        $"{Watch.WindowStartMinutes / 60:00}:{Watch.WindowStartMinutes % 60:00}–" +
-        $"{Watch.WindowEndMinutes / 60:00}:{Watch.WindowEndMinutes % 60:00} · {DescribeDays(Watch.Days)}";
+    public string WindowText
+    {
+        get
+        {
+            var times = Watch.DepartureMinutes.Count > 0
+                ? "Departures " + string.Join(", ", Watch.DepartureMinutes.Order().Select(FormatMinutes))
+                : $"{Watch.WindowStartMinutes / 60:00}:{Watch.WindowStartMinutes % 60:00}–" +
+                  $"{Watch.WindowEndMinutes / 60:00}:{Watch.WindowEndMinutes % 60:00}";
+
+            return $"{times} · {DescribeDays(Watch.Days)}";
+        }
+    }
 
     public bool Enabled => Watch.Enabled;
+
+    private static string FormatMinutes(int minutes) => $"{minutes / 60:00}:{minutes % 60:00}";
 
     private static string DescribeDays(WeekdayFlags days)
     {

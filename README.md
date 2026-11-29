@@ -4,12 +4,14 @@ Android app (.NET MAUI, MVVM) that watches Târgu Mureș local buses and sends a
 notification **before** the bus reaches your stop.
 
 You pick a line, a direction, your boarding stop and one or more stops earlier in
-the trip. When you board at (or near) the start of the line, the three stops
-before the terminus of the opposite run can be selected too — that is the bus
-that will arrive and then become yours. BusPing downloads the operator's GTFS
-schedule, polls the live GPS feed every few seconds, computes an ETA along the
-remaining stop sequence, and fires a high-priority notification when the bus
-reaches a selected stop or gets close to yours.
+the trip. You also choose the exact scheduled departures from that stop (e.g.
+07:16 and 07:46 on Mon/Wed/Fri), so only the buses serving those runs alert you.
+When you board at (or near) the start of the line, the three stops before the
+terminus of the opposite run can be selected too — that is the bus that will
+arrive and then become yours. BusPing downloads the operator's GTFS schedule,
+polls the live GPS feed every few seconds, computes an ETA along the remaining
+stop sequence, and fires a high-priority notification when the bus reaches a
+selected stop or gets close to yours.
 
 ## Screens
 

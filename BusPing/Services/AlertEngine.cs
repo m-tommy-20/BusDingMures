@@ -146,6 +146,11 @@ public sealed class AlertEngine : IAlertEngine
             return 0;
         }
 
+        if (!MatchesDeparture(watch, now, boardingEta))
+        {
+            return 0;
+        }
+
         var fired = 0;
         foreach (var alertStop in watch.AlertStops.OrderBy(a => a.StopSequence))
         {
@@ -248,6 +253,11 @@ public sealed class AlertEngine : IAlertEngine
 
         var terminusEta = _eta.Compute(data, vehicle, trip, terminusCall, now, isExactTrip);
         if (terminusEta is null || terminusEta.HasPassed)
+        {
+            return 0;
+        }
+
+        if (!MatchesDeparture(watch, now, terminusEta))
         {
             return 0;
         }
@@ -369,6 +379,29 @@ public sealed class AlertEngine : IAlertEngine
 
     private static bool IsPositionStale(VehiclePosition vehicle, DateTimeOffset now) =>
         vehicle.GpsTimestamp is { } gps && now - gps > MaxGpsAge;
+
+    /// <summary>
+    /// Keeps a departure-based watch to its selected runs. The comparison is
+    /// against the live predicted arrival, with a ten-minute tolerance, so a
+    /// minor timetable change or an early/late bus does not silently disable
+    /// the watch.
+    /// </summary>
+    private static bool MatchesDeparture(WatchRule watch, DateTimeOffset now, EtaResult eta)
+    {
+        if (watch.DepartureMinutes.Count == 0)
+        {
+            return true;
+        }
+
+        var local = now.ToLocalTime();
+        var predicted = (local.Hour * 60 + local.Minute + eta.Minutes) % (24 * 60);
+
+        return watch.DepartureMinutes.Any(departure =>
+        {
+            var delta = Math.Abs(predicted - departure) % (24 * 60);
+            return Math.Min(delta, 24 * 60 - delta) <= 10;
+        });
+    }
 
     private static bool InCooldown(
         IReadOnlyList<AlertEvent> history,

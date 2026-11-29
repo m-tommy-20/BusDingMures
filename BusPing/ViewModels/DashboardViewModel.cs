@@ -11,14 +11,20 @@ public sealed partial class DashboardViewModel : BaseViewModel
     private readonly ILiveVehicleService _live;
     private readonly IWatchRepository _watches;
     private readonly IWatchHost _host;
+    private readonly IWatchScheduleSynchronizer _scheduleSync;
 
     public DashboardViewModel(
-        IGtfsService gtfs, ILiveVehicleService live, IWatchRepository watches, IWatchHost host)
+        IGtfsService gtfs,
+        ILiveVehicleService live,
+        IWatchRepository watches,
+        IWatchHost host,
+        IWatchScheduleSynchronizer scheduleSync)
     {
         _gtfs = gtfs;
         _live = live;
         _watches = watches;
         _host = host;
+        _scheduleSync = scheduleSync;
         Title = "Dashboard";
         _isWatching = host.IsRunning;
     }
@@ -60,6 +66,12 @@ public sealed partial class DashboardViewModel : BaseViewModel
     public async Task InitializeAsync()
     {
         await LoadScheduleAsync();
+        var snapped = await _scheduleSync.SnapToCurrentScheduleAsync();
+        if (snapped > 0)
+        {
+            StatusMessage = $"Updated {snapped} watch schedule(s) to the current timetable.";
+        }
+
         await RefreshAsync();
     }
 

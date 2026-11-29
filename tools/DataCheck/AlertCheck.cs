@@ -213,6 +213,55 @@ public static class AlertCheck
         Check("Predicted next stop does not mean the bus is at the stop",
             farNotifier.Count == 0, farNotifier.Count.ToString());
 
+        // --- Exact departures ---------------------------------------------
+        var nowMinutes = DateTimeOffset.Now.Hour * 60 + DateTimeOffset.Now.Minute;
+        var etaMinutes = 7; // A -> B is ~3 km at the clamped city speed
+
+        watch.DepartureMinutes = [(nowMinutes + etaMinutes) % (24 * 60)];
+        var departureNotifier = new FakeNotifier();
+        var departureEngine = new AlertEngine(
+            new FakeGtfs(data),
+            new FakeLive(vehicleAtStop(alertStop)),
+            new FakeWatches(watch),
+            new FakeHistory(),
+            new EtaService(),
+            departureNotifier,
+            NullLogger<AlertEngine>.Instance);
+        await departureEngine.TickAsync();
+        Check("Watch alerts for its exact departure", departureNotifier.Count == 1,
+            departureNotifier.Count.ToString());
+
+        watch.DepartureMinutes = [(nowMinutes + 90) % (24 * 60)];
+        var wrongDepartureNotifier = new FakeNotifier();
+        var wrongDepartureEngine = new AlertEngine(
+            new FakeGtfs(data),
+            new FakeLive(vehicleAtStop(alertStop)),
+            new FakeWatches(watch),
+            new FakeHistory(),
+            new EtaService(),
+            wrongDepartureNotifier,
+            NullLogger<AlertEngine>.Instance);
+        await wrongDepartureEngine.TickAsync();
+        Check("Watch ignores a bus that serves a different departure",
+            wrongDepartureNotifier.Count == 0, wrongDepartureNotifier.Count.ToString());
+
+        watch.DepartureMinutes = [];
+
+        static VehiclePosition vehicleAtStop(Stop stop) => new()
+        {
+            VehicleId = "TESTBUS4",
+            Route = "1",
+            RouteId = "1",
+            TripId = "T1",
+            DirectionId = "0",
+            Latitude = stop.Latitude,
+            Longitude = stop.Longitude,
+            PositionSource = "thoreb",
+            AssignmentStatus = "gtfs-confirmed",
+            GpsTimestamp = DateTimeOffset.Now,
+            Schedule = new LiveSchedule { StopId = stop.Id },
+        };
+
         // --- Incoming-run warnings ----------------------------------------
         var terminus = new Stop { Id = "T", Name = "Sapientia", Latitude = 46.54, Longitude = 24.55 };
         var approach = new Stop { Id = "C", Name = "Hotel Business", Latitude = 46.545, Longitude = 24.555 };
