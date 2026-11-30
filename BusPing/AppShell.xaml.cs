@@ -10,16 +10,16 @@ public partial class AppShell : Shell
         InitializeComponent();
 
         var tabs = new TabBar();
-        tabs.Items.Add(CreateTab("Dashboard", services.GetRequiredService<DashboardPage>));
-        tabs.Items.Add(CreateTab("Routes", services.GetRequiredService<RoutesPage>));
-        tabs.Items.Add(CreateTab("Watches", services.GetRequiredService<WatchesPage>));
-        tabs.Items.Add(CreateTab("Alerts", services.GetRequiredService<AlertsPage>));
-        tabs.Items.Add(CreateTab("Settings", services.GetRequiredService<SettingsPage>));
+        tabs.Items.Add(CreateTab("Dashboard", "tab_home.png", services.GetRequiredService<DashboardPage>));
+        tabs.Items.Add(CreateTab("Routes", "tab_routes.png", services.GetRequiredService<RoutesPage>));
+        tabs.Items.Add(CreateTab("Watches", "tab_watches.png", services.GetRequiredService<WatchesPage>));
+        tabs.Items.Add(CreateTab("Settings", "tab_settings.png", services.GetRequiredService<SettingsPage>));
 
         Items.Add(tabs);
 
         Routing.RegisterRoute(nameof(WatchEditorPage), new DiRouteFactory<WatchEditorPage>(services));
         Routing.RegisterRoute(nameof(BatteryHelpPage), new DiRouteFactory<BatteryHelpPage>(services));
+        Routing.RegisterRoute(nameof(AlertsPage), new DiRouteFactory<AlertsPage>(services));
     }
 
     /// <summary>Creates a page from the DI container for a registered Shell route.</summary>
@@ -36,10 +36,11 @@ public partial class AppShell : Shell
     /// A tab whose content is resolved from the DI container instead of being
     /// instantiated by XAML, so pages can take constructor dependencies.
     /// </summary>
-    private static ShellContent CreateTab(string title, Func<Page> factory) => new()
+    private static ShellContent CreateTab(string title, string icon, Func<Page> factory) => new()
     {
         Title = title,
         Route = title,
+        Icon = icon,
         ContentTemplate = new DataTemplate(() => factory()),
     };
 }

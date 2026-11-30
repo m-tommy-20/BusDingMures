@@ -23,6 +23,7 @@ public sealed partial class SettingsViewModel : BaseViewModel
         _scheduleSync = scheduleSync;
         _battery = battery;
         _isBatteryExempt = battery.IsExempt;
+        _devModeUnlocked = Preferences.Get("dev.unlocked", false);
 
         var current = settings.Current;
         _themeIndex = (int)current.Theme;
@@ -56,6 +57,36 @@ public sealed partial class SettingsViewModel : BaseViewModel
 
     [ObservableProperty]
     private bool _isBatteryExempt;
+
+    [ObservableProperty]
+    private bool _devModeUnlocked;
+
+    private int _aboutTapCount;
+
+    /// <summary>Hidden developer access: ten taps on the About heading.</summary>
+    [RelayCommand]
+    private void AboutTapped()
+    {
+        if (DevModeUnlocked)
+        {
+            return;
+        }
+
+        _aboutTapCount++;
+        if (_aboutTapCount < 10)
+        {
+            return;
+        }
+
+        DevModeUnlocked = true;
+        Preferences.Set("dev.unlocked", true);
+        StatusMessage = "Developer options unlocked";
+        HasError = false;
+    }
+
+    [RelayCommand]
+    private static Task OpenAlertHistoryAsync() =>
+        Shell.Current.GoToAsync(nameof(Views.AlertsPage));
 
     public string BatterySummary => IsBatteryExempt
         ? "BusPing is exempt from battery optimisation."
