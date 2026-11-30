@@ -35,6 +35,10 @@
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Background alerts" FontSize="14" FontAttributes="Bold" />
                     <Label Text="{Binding WatchingText}" FontSize="12" Opacity="0.75" />
+                    <Label Text="{Binding BatteryWarningText}"
+                           IsVisible="{Binding ShowBatteryWarning}"
+                           FontSize="11"
+                           TextColor="#D97706" />
                     <HorizontalStackLayout Spacing="8">
                         <Button Text="Start watching"
                                 FontSize="12"

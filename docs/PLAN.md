@@ -609,6 +609,9 @@ Working and building (`net10.0-android`):
   window (`AlarmManager`, 45 min before to 90 min after), so a 05:35 and a
   13:30 departure do not keep the service running in between. Alarms are exact
   when permitted and are rebuilt after boot, app update or clock changes.
+- Battery-optimisation guidance: detects whether BusPing is exempt, requests
+  the system exemption, explains the OEM-specific steps (Xiaomi, Samsung,
+  Huawei, OnePlus) and warns on the dashboard when optimisation is on.
 - Watch CRUD + enable/disable + delete confirmation, JSON persistence.
 - `EtaService`: distance along remaining stop sequence, clamped effective speed,
   dwell time, blending with the operator's reported delay.
@@ -639,9 +642,7 @@ body; the second alert confirms the cooldown is per stop, not per watch.
 Next, in priority order:
 
 1. Dashboard "next bus per watch" countdown + in-app alert banner.
-2. Battery-optimization guidance screen (automatic window start is now
-   implemented).
-3. Optional module: CSV/JSON export of watches and history.
-4. Unit tests for ETA blending, alias matching and dedupe.
-5. Screenshots + the 2-3 page written documentation.
+2. Optional module: CSV/JSON export of watches and history.
+3. Unit tests for ETA blending, alias matching and dedupe.
+4. Screenshots + the 2-3 page written documentation.
 

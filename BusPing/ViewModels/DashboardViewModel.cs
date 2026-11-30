@@ -13,6 +13,7 @@ public sealed partial class DashboardViewModel : BaseViewModel
     private readonly IWatchHost _host;
     private readonly IWatchScheduleSynchronizer _scheduleSync;
     private readonly IWatchScheduler _scheduler;
+    private readonly IBatteryOptimizationService _battery;
 
     public DashboardViewModel(
         IGtfsService gtfs,
@@ -20,7 +21,8 @@ public sealed partial class DashboardViewModel : BaseViewModel
         IWatchRepository watches,
         IWatchHost host,
         IWatchScheduleSynchronizer scheduleSync,
-        IWatchScheduler scheduler)
+        IWatchScheduler scheduler,
+        IBatteryOptimizationService battery)
     {
         _gtfs = gtfs;
         _live = live;
@@ -28,6 +30,7 @@ public sealed partial class DashboardViewModel : BaseViewModel
         _host = host;
         _scheduleSync = scheduleSync;
         _scheduler = scheduler;
+        _battery = battery;
         Title = "Dashboard";
         _isWatching = host.IsRunning;
     }
@@ -51,6 +54,13 @@ public sealed partial class DashboardViewModel : BaseViewModel
 
     [ObservableProperty]
     private bool _isWatching;
+
+    [ObservableProperty]
+    private bool _showBatteryWarning;
+
+    [ObservableProperty]
+    private string _batteryWarningText =
+        "Battery optimisation is on — alerts may be delayed. Open Settings → Battery guidance.";
 
     public bool IsNotWatching => !IsWatching;
 
@@ -77,6 +87,7 @@ public sealed partial class DashboardViewModel : BaseViewModel
 
         await RefreshAsync();
         await _scheduler.RescheduleAllAsync();
+        ShowBatteryWarning = !_battery.IsExempt;
     }
 
     [RelayCommand]

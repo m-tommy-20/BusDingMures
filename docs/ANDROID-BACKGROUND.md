@@ -323,14 +323,12 @@ Do **not** poll all day. Do **not** poll faster than 5 seconds.
 
 - Acquire a **partial wake lock** only while the poll loop is active, with a
   timeout (e.g. 30 minutes), and release it in `OnDestroy`.
-- Ask the user to allow BusPing to ignore battery optimizations if alerts are
-  missed:
-  - `PowerManager.IsIgnoringBatteryOptimizations(packageName)`
-  - `Settings.ActionRequestIgnoreBatteryOptimizations` with
-    `package:<packageName>` (requires the manifest permission), or open the
-    general battery-optimization settings page.
-- Add a short in-app help page for Xiaomi/MIUI, Samsung, Huawei, OnePlus, etc.
-  ("Autostart", "Allow background activity", "No battery restrictions").
+- Battery optimisation: Settings → **Battery optimisation guidance** reports
+  whether the app is exempt (`PowerManager.IsIgnoringBatteryOptimizations`),
+  opens the system exemption dialog
+  (`Settings.ActionRequestIgnoreBatteryOptimizations`), and lists per-OEM steps
+  for Xiaomi, Samsung, Huawei and OnePlus. The dashboard shows a warning while
+  optimisation is on.
 - Test with the screen off, not just while the app is open.
 
 Android 15 note: `dataSync` foreground services have a 6-hour-per-24-hour limit.

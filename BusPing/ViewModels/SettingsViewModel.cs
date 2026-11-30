@@ -10,13 +10,19 @@ public sealed partial class SettingsViewModel : BaseViewModel
     private readonly ISettingsService _settings;
     private readonly IGtfsService _gtfs;
     private readonly IWatchScheduleSynchronizer _scheduleSync;
+    private readonly IBatteryOptimizationService _battery;
 
     public SettingsViewModel(
-        ISettingsService settings, IGtfsService gtfs, IWatchScheduleSynchronizer scheduleSync)
+        ISettingsService settings,
+        IGtfsService gtfs,
+        IWatchScheduleSynchronizer scheduleSync,
+        IBatteryOptimizationService battery)
     {
         _settings = settings;
         _gtfs = gtfs;
         _scheduleSync = scheduleSync;
+        _battery = battery;
+        _isBatteryExempt = battery.IsExempt;
 
         var current = settings.Current;
         _themeIndex = (int)current.Theme;
@@ -47,6 +53,22 @@ public sealed partial class SettingsViewModel : BaseViewModel
 
     [ObservableProperty]
     private string _scheduleStatus = string.Empty;
+
+    [ObservableProperty]
+    private bool _isBatteryExempt;
+
+    public string BatterySummary => IsBatteryExempt
+        ? "BusPing is exempt from battery optimisation."
+        : "Battery optimisation is on — background alerts may be delayed or stopped.";
+
+    partial void OnIsBatteryExemptChanged(bool value) =>
+        OnPropertyChanged(nameof(BatterySummary));
+
+    public void RefreshBatteryStatus() => IsBatteryExempt = _battery.IsExempt;
+
+    [RelayCommand]
+    private static Task OpenBatteryHelpAsync() =>
+        Shell.Current.GoToAsync(nameof(Views.BatteryHelpPage));
 
     [RelayCommand]
     private async Task SaveAsync()

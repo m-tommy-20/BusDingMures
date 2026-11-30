@@ -66,6 +66,14 @@
 
             <BoxView HeightRequest="1" Opacity="0.15" />
 
+            <Label Text="Background reliability" FontSize="18" FontAttributes="Bold" />
+            <Label Text="{Binding BatterySummary}" FontSize="13" Opacity="0.75" />
+            <Button Text="Battery optimisation guidance"
+                    Command="{Binding OpenBatteryHelpCommand}"
+                    FontSize="13" />
+
+            <BoxView HeightRequest="1" Opacity="0.15" />
+
             <Label Text="Data" FontSize="18" FontAttributes="Bold" />
             <Label Text="BusPing reads the public GTFS feed and live vehicle positions published by the Târgu Mureș local transport operator."
                    FontSize="13" Opacity="0.75" />

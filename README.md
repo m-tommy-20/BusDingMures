@@ -22,7 +22,7 @@ close to yours.
 | **Routes** | Search lines, switch direction, inspect the stop timeline |
 | **Watches** | List, create, edit, delete and enable/disable watch rules |
 | **Alerts** | Fired alerts with filters/summary: per-day counts, average ETA |
-| **Settings** | Theme, poll interval, default lead time, sound, delete confirmation, GTFS refresh |
+| **Settings** | Theme, poll interval, default lead time, sound, delete confirmation, GTFS refresh, battery guidance |
 
 ## Data sources
 
