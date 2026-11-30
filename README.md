@@ -102,8 +102,8 @@ cache is in the app cache directory.
 
 ## Known limitations
 
-- The watcher starts and stops automatically around each watch window using
-  `AlarmManager` (exact alarms when the system permission is granted). A
+- The watcher starts and stops automatically around each selected departure
+  (`AlarmManager`; exact alarms when the system permission is granted). A
   force-stopped app cannot alert until it is opened again.
 - Aggressive OEM battery managers (Xiaomi, Samsung, Huawei) may still kill the
   service; allow BusPing to run in the background.

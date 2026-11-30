@@ -605,9 +605,10 @@ Working and building (`net10.0-android`):
 - Incoming-run warnings: when boarding within the first three stops, the last
   three stops of the opposite run (the bus that becomes yours at the terminus)
   can be selected as warnings too.
-- Automatic window scheduling: `AlarmManager` starts the foreground service a
-  few minutes before the first selected departure and stops it after the last,
-  with boot/time-change rescheduling and exact alarms when permitted.
+- Automatic window scheduling: each selected departure gets its own short
+  window (`AlarmManager`, 45 min before to 90 min after), so a 05:35 and a
+  13:30 departure do not keep the service running in between. Alarms are exact
+  when permitted and are rebuilt after boot, app update or clock changes.
 - Watch CRUD + enable/disable + delete confirmation, JSON persistence.
 - `EtaService`: distance along remaining stop sequence, clamped effective speed,
   dwell time, blending with the operator's reported delay.

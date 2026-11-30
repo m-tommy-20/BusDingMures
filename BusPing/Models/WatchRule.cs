@@ -103,11 +103,11 @@ public sealed class WatchRule
 
         if (DepartureMinutes.Count > 0)
         {
-            // Departure-based watches are active from shortly before the first
-            // run (to catch the incoming bus) until well after the last one.
-            var first = DepartureMinutes.Min();
-            var last = DepartureMinutes.Max();
-            return minutes >= Math.Max(0, first - 45) && minutes <= Math.Min(1439, last + 90);
+            // Each departure has its own short window; do not keep the watcher
+            // alive between two departures hours apart.
+            return DepartureMinutes.Any(departure =>
+                minutes >= Math.Max(0, departure - 45) &&
+                minutes < Math.Min(1440, departure + 90));
         }
 
         return minutes >= WindowStartMinutes && minutes < WindowEndMinutes;

@@ -92,6 +92,7 @@ public sealed partial class WatchesViewModel : BaseViewModel
         }
 
         await _repository.DeleteAsync(card.Watch.Id);
+        _scheduler.Cancel(card.Watch.Id);
         await _scheduler.RescheduleAllAsync();
         await LoadAsync();
     }
