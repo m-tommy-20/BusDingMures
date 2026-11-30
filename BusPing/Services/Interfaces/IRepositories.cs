@@ -31,4 +31,7 @@ public interface ISettingsService
     Task SaveAsync(AppSettings settings);
 
     void ApplyTheme();
+
+    /// <summary>Applies a theme without persisting it (live preview).</summary>
+    void ApplyTheme(AppThemeMode theme);
 }

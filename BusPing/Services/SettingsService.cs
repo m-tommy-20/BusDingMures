@@ -51,14 +51,16 @@ public sealed class SettingsService : ISettingsService
         return Task.CompletedTask;
     }
 
-    public void ApplyTheme()
+    public void ApplyTheme() => ApplyTheme(Current.Theme);
+
+    public void ApplyTheme(AppThemeMode theme)
     {
         if (Application.Current is not { } app)
         {
             return;
         }
 
-        app.UserAppTheme = Current.Theme switch
+        app.UserAppTheme = theme switch
         {
             AppThemeMode.Light => AppTheme.Light,
             AppThemeMode.Dark => AppTheme.Dark,

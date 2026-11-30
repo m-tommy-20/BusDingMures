@@ -12,7 +12,7 @@
             <VerticalStackLayout Spacing="6">
                 <Label Text="Theme" FontSize="14" />
                 <Picker ItemsSource="{Binding ThemeOptions}"
-                        SelectedIndex="{Binding ThemeIndex}"
+                        SelectedIndex="{Binding ThemeIndex, Mode=TwoWay}"
                         Title="Theme" />
                 <Label Text="Changes apply immediately when you save."
                        FontSize="11" Opacity="0.6" />

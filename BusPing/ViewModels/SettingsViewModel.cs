@@ -44,6 +44,12 @@ public sealed partial class SettingsViewModel : BaseViewModel
     [ObservableProperty]
     private int _themeIndex;
 
+    partial void OnThemeIndexChanged(int value)
+    {
+        // Apply immediately so the change is visible before saving.
+        _settings.ApplyTheme((AppThemeMode)value);
+    }
+
     [ObservableProperty]
     private int _pollSeconds;
 
