@@ -612,6 +612,10 @@ Working and building (`net10.0-android`):
 - Battery-optimisation guidance: detects whether BusPing is exempt, requests
   the system exemption, explains the OEM-specific steps (Xiaomi, Samsung,
   Huawei, OnePlus) and warns on the dashboard when optimisation is on.
+- Dashboard live cards: each watch shows the matched vehicle, stops away, ETA,
+  next stop, confidence (`GTFS-confirmed` / `direction detected`), the next
+  departure and the last update time; states cover outside window, waiting,
+  incoming run and on trip.
 - Watch CRUD + enable/disable + delete confirmation, JSON persistence.
 - `EtaService`: distance along remaining stop sequence, clamped effective speed,
   dwell time, blending with the operator's reported delay.
@@ -641,8 +645,7 @@ body; the second alert confirms the cooldown is per stop, not per watch.
 
 Next, in priority order:
 
-1. Dashboard "next bus per watch" countdown + in-app alert banner.
-2. Optional module: CSV/JSON export of watches and history.
-3. Unit tests for ETA blending, alias matching and dedupe.
-4. Screenshots + the 2-3 page written documentation.
+1. Optional module: CSV/JSON export of watches and history.
+2. Unit tests for ETA blending, alias matching and dedupe.
+3. Screenshots + the 2-3 page written documentation.
 

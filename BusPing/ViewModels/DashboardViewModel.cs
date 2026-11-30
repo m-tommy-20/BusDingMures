@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using BusPing.Models;
 using BusPing.Services.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -14,6 +15,8 @@ public sealed partial class DashboardViewModel : BaseViewModel
     private readonly IWatchScheduleSynchronizer _scheduleSync;
     private readonly IWatchScheduler _scheduler;
     private readonly IBatteryOptimizationService _battery;
+    private readonly IAlertEngine _engine;
+    private List<WatchRule> _rules = [];
 
     public DashboardViewModel(
         IGtfsService gtfs,
@@ -22,7 +25,8 @@ public sealed partial class DashboardViewModel : BaseViewModel
         IWatchHost host,
         IWatchScheduleSynchronizer scheduleSync,
         IWatchScheduler scheduler,
-        IBatteryOptimizationService battery)
+        IBatteryOptimizationService battery,
+        IAlertEngine engine)
     {
         _gtfs = gtfs;
         _live = live;
@@ -31,8 +35,10 @@ public sealed partial class DashboardViewModel : BaseViewModel
         _scheduleSync = scheduleSync;
         _scheduler = scheduler;
         _battery = battery;
+        _engine = engine;
         Title = "Dashboard";
         _isWatching = host.IsRunning;
+        _engine.EvaluationsUpdated += OnEvaluationsUpdated;
     }
 
     public string Title { get; }
@@ -74,7 +80,30 @@ public sealed partial class DashboardViewModel : BaseViewModel
         OnPropertyChanged(nameof(IsNotWatching));
     }
 
-    public ObservableCollection<WatchCardViewModel> Watches { get; } = [];
+    public ObservableCollection<DashboardWatchCard> Watches { get; } = [];
+
+    private void OnEvaluationsUpdated(object? sender, EventArgs e) =>
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            IsWatching = _host.IsRunning;
+            RebuildCards();
+        });
+
+    private void RebuildCards()
+    {
+        var now = DateTimeOffset.Now;
+        var running = _host.IsRunning;
+
+        Watches.Clear();
+        foreach (var rule in _rules.OrderBy(r => r.RouteShortName))
+        {
+            Watches.Add(new DashboardWatchCard(
+                rule,
+                _engine.Evaluations.GetValueOrDefault(rule.Id),
+                running,
+                now));
+        }
+    }
 
     public async Task InitializeAsync()
     {
@@ -104,11 +133,8 @@ public sealed partial class DashboardViewModel : BaseViewModel
         try
         {
             var rules = await _watches.GetAllAsync();
-            Watches.Clear();
-            foreach (var rule in rules.OrderBy(r => r.RouteShortName))
-            {
-                Watches.Add(new WatchCardViewModel(rule));
-            }
+            _rules = rules.ToList();
+            RebuildCards();
 
             ActiveWatchCount = rules.Count(r => r.Enabled);
             IsEmpty = rules.Count == 0;
@@ -139,7 +165,16 @@ public sealed partial class DashboardViewModel : BaseViewModel
         try
         {
             await _host.StartAsync();
+
+            // The service starts asynchronously; give Android a moment before
+            // deciding whether the start failed.
+            for (var attempt = 0; attempt < 25 && !_host.IsRunning; attempt++)
+            {
+                await Task.Delay(100);
+            }
+
             IsWatching = _host.IsRunning;
+            RebuildCards();
             StatusMessage = IsWatching
                 ? "Watching in the background."
                 : "Android did not start the watcher. Check notification permissions.";
@@ -156,7 +191,14 @@ public sealed partial class DashboardViewModel : BaseViewModel
     private async Task StopWatchingAsync()
     {
         await _host.StopAsync();
+
+        for (var attempt = 0; attempt < 25 && _host.IsRunning; attempt++)
+        {
+            await Task.Delay(100);
+        }
+
         IsWatching = _host.IsRunning;
+        RebuildCards();
         StatusMessage = "Background watching stopped.";
         HasError = false;
     }

@@ -8,6 +8,12 @@ public interface IAlertEngine
 
     string? LastError { get; }
 
+    /// <summary>Latest per-watch view for the dashboard, keyed by watch id.</summary>
+    IReadOnlyDictionary<Guid, WatchEvaluation> Evaluations { get; }
+
+    /// <summary>Raised after the evaluation snapshots have been refreshed.</summary>
+    event EventHandler? EvaluationsUpdated;
+
     /// <summary>Raised after an alert has been persisted and shown.</summary>
     event EventHandler<AlertEvent>? AlertFired;
 

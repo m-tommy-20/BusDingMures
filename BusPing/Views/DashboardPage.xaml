@@ -75,9 +75,15 @@
                             <VerticalStackLayout Spacing="3">
                                 <Label Text="{Binding Name}" FontSize="16" FontAttributes="Bold" />
                                 <Label Text="{Binding RouteLine}" FontSize="13" />
+                                <Label Text="{Binding StatusTitle}"
+                                       FontSize="14"
+                                       FontAttributes="Bold"
+                                       TextColor="{Binding StatusColor}" />
+                                <Label Text="{Binding StatusDetail}" FontSize="12" Opacity="0.8" />
                                 <Label Text="{Binding BoardingLine}" FontSize="13" />
                                 <Label Text="{Binding AlertLine}" FontSize="13" />
                                 <Label Text="{Binding WindowText}" FontSize="12" Opacity="0.7" />
+                                <Label Text="{Binding LastSeenText}" FontSize="10" Opacity="0.5" />
                             </VerticalStackLayout>
                         </Border>
                     </DataTemplate>

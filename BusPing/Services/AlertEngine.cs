@@ -46,7 +46,13 @@ public sealed class AlertEngine : IAlertEngine
 
     public string? LastError { get; private set; }
 
+    public IReadOnlyDictionary<Guid, WatchEvaluation> Evaluations => _evaluations;
+
+    public event EventHandler? EvaluationsUpdated;
+
     public event EventHandler<AlertEvent>? AlertFired;
+
+    private Dictionary<Guid, WatchEvaluation> _evaluations = [];
 
     public async Task TickAsync(CancellationToken cancellationToken = default)
     {
@@ -57,6 +63,7 @@ public sealed class AlertEngine : IAlertEngine
             var active = watches.Where(w => w.IsActiveOn(now)).ToList();
             if (active.Count == 0)
             {
+                UpdateEvaluations(null, null, watches, now);
                 LastRun = now;
                 return;
             }
@@ -86,6 +93,8 @@ public sealed class AlertEngine : IAlertEngine
                 _logger.LogInformation("Fired {Count} alert(s)", firedCount);
             }
 
+            UpdateEvaluations(data, vehicles, watches, now);
+
             LastError = null;
             LastRun = now;
         }
@@ -98,6 +107,136 @@ public sealed class AlertEngine : IAlertEngine
             LastError = ex.Message;
             _logger.LogError(ex, "Alert evaluation failed");
         }
+    }
+
+    private void UpdateEvaluations(
+        GtfsData? data,
+        IReadOnlyList<VehiclePosition>? vehicles,
+        IReadOnlyList<WatchRule> watches,
+        DateTimeOffset now)
+    {
+        var next = new Dictionary<Guid, WatchEvaluation>(watches.Count);
+
+        foreach (var watch in watches)
+        {
+            next[watch.Id] = data is null || vehicles is null || !watch.IsActiveOn(now)
+                ? new WatchEvaluation(
+                    watch.Id, WatchEvaluationState.OutsideWindow,
+                    null, null, null, null, null, false, now)
+                : BuildEvaluation(data, watch, vehicles, now);
+        }
+
+        _evaluations = next;
+        MainThread.BeginInvokeOnMainThread(() => EvaluationsUpdated?.Invoke(this, EventArgs.Empty));
+    }
+
+    private WatchEvaluation BuildEvaluation(
+        GtfsData data, WatchRule watch, IReadOnlyList<VehiclePosition> vehicles, DateTimeOffset now)
+    {
+        var today = DateOnly.FromDateTime(now.DateTime);
+        WatchEvaluation? onTrip = null;
+        WatchEvaluation? incoming = null;
+
+        foreach (var vehicle in vehicles)
+        {
+            if (!RouteMatcher.Matches(
+                    watch.RouteShortName, watch.RouteId, vehicle.Route, vehicle.RouteId))
+            {
+                continue;
+            }
+
+            var (trip, isExact) = ResolveTrip(data, watch.RouteId, vehicle, today);
+            if (trip is null || !data.IsServiceRunning(trip.ServiceId, today))
+            {
+                continue;
+            }
+
+            var calls = data.StopTimes(trip.Id);
+            if (calls.Count == 0)
+            {
+                continue;
+            }
+
+            if (trip.DirectionId == watch.DirectionId)
+            {
+                var boarding = FindCall(calls, watch.BoardingStopId, watch.BoardingSequence);
+                if (boarding is null)
+                {
+                    continue;
+                }
+
+                var eta = _eta.Compute(data, vehicle, trip, boarding, now, isExact);
+                if (eta is null || eta.HasPassed)
+                {
+                    continue;
+                }
+
+                var candidate = new WatchEvaluation(
+                    watch.Id,
+                    WatchEvaluationState.OnTrip,
+                    vehicle.VehicleId,
+                    trip.Headsign,
+                    data.FindStop(boarding.StopId)?.Name ?? watch.BoardingStopName,
+                    eta.Minutes,
+                    eta.StopsAway,
+                    isExact,
+                    now);
+
+                if (onTrip is null || eta.Minutes < onTrip.EtaMinutes!.Value)
+                {
+                    onTrip = candidate;
+                }
+
+                continue;
+            }
+
+            if (!watch.AlertStops.Any(a => a.IsIncoming) ||
+                string.IsNullOrEmpty(watch.DirectionId))
+            {
+                continue;
+            }
+
+            var outbound = data.TripsFor(watch.RouteId, watch.DirectionId)
+                               .FirstOrDefault(t => data.IsServiceRunning(t.ServiceId, today))
+                           ?? data.TripsFor(watch.RouteId, watch.DirectionId).FirstOrDefault();
+            if (outbound is null)
+            {
+                continue;
+            }
+
+            var terminusId = data.StopTimes(outbound.Id).FirstOrDefault()?.StopId;
+            var terminusCall = calls[^1];
+            if (terminusId is null || terminusCall.StopId != terminusId)
+            {
+                continue;
+            }
+
+            var terminusEta = _eta.Compute(data, vehicle, trip, terminusCall, now, isExact);
+            if (terminusEta is null || terminusEta.HasPassed)
+            {
+                continue;
+            }
+
+            var inbound = new WatchEvaluation(
+                watch.Id,
+                WatchEvaluationState.Incoming,
+                vehicle.VehicleId,
+                trip.Headsign,
+                data.FindStop(terminusId)?.Name ?? watch.BoardingStopName,
+                terminusEta.Minutes,
+                terminusEta.StopsAway,
+                isExact,
+                now);
+
+            if (incoming is null || terminusEta.Minutes < incoming.EtaMinutes!.Value)
+            {
+                incoming = inbound;
+            }
+        }
+
+        return onTrip ?? incoming ?? new WatchEvaluation(
+            watch.Id, WatchEvaluationState.WaitingForVehicle,
+            null, null, null, null, null, false, now);
     }
 
     private async Task<int> EvaluateVehicleAsync(

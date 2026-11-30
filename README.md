@@ -18,7 +18,7 @@ close to yours.
 
 | Tab | What it does |
 |---|---|
-| **Dashboard** | Schedule/live status, vehicle count, your watches, start/stop background watching |
+| **Dashboard** | Schedule/live status, per-watch live card (matched bus, ETA, next departure), start/stop watching |
 | **Routes** | Search lines, switch direction, inspect the stop timeline |
 | **Watches** | List, create, edit, delete and enable/disable watch rules |
 | **Alerts** | Fired alerts with filters/summary: per-day counts, average ETA |

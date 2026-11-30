@@ -1,5 +1,7 @@
 using BusPing.Models;
+using BusPing.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
+using Microsoft.Maui.Graphics;
 
 namespace BusPing.ViewModels;
 
@@ -117,6 +119,139 @@ public sealed class WatchCardViewModel
         if (days.HasFlag(WeekdayFlags.Sunday)) names.Add("Sun");
         return string.Join(", ", names);
     }
+}
+
+/// <summary>Dashboard card combining a watch rule with the engine's live view.</summary>
+public sealed class DashboardWatchCard
+{
+    public DashboardWatchCard(
+        WatchRule watch, WatchEvaluation? evaluation, bool serviceRunning, DateTimeOffset now)
+    {
+        Watch = watch;
+        Evaluation = evaluation;
+
+        WindowText = new WatchCardViewModel(watch).WindowText;
+        NextDepartureText = DescribeNextDeparture(watch, now);
+
+        var state = evaluation?.State ?? WatchEvaluationState.OutsideWindow;
+
+        if (!serviceRunning)
+        {
+            StatusTitle = "Background watching is off";
+            StatusDetail = NextDepartureText + " · start watching to receive alerts.";
+            StatusColor = Color.FromArgb("#6B7280");
+            return;
+        }
+
+        switch (state)
+        {
+            case WatchEvaluationState.OnTrip:
+                StatusTitle = $"{evaluation!.VehicleId} · {evaluation.StopsAway} stop(s) away";
+                StatusDetail = $"{evaluation.EtaMinutes:0} min to {watch.BoardingStopName} · " +
+                               (evaluation.IsExactTrip ? "GTFS-confirmed" : "direction detected");
+                StatusColor = Color.FromArgb("#16A34A");
+                break;
+
+            case WatchEvaluationState.Incoming:
+                StatusTitle = $"{evaluation!.VehicleId} inbound" +
+                              (string.IsNullOrWhiteSpace(evaluation.Headsign)
+                                  ? string.Empty
+                                  : $" · {evaluation.Headsign}");
+                StatusDetail = $"{evaluation.EtaMinutes:0} min to {evaluation.NextStopName}" +
+                               (string.Equals(evaluation.NextStopName, watch.BoardingStopName,
+                                   StringComparison.OrdinalIgnoreCase)
+                                   ? string.Empty
+                                   : $", then {watch.BoardingStopName}");
+                StatusColor = Color.FromArgb("#2563EB");
+                break;
+
+            case WatchEvaluationState.WaitingForVehicle:
+                StatusTitle = "Waiting for a bus";
+                StatusDetail = "No matching vehicle in the live feed yet. " + NextDepartureText + ".";
+                StatusColor = Color.FromArgb("#D97706");
+                break;
+
+            default:
+                StatusTitle = "Outside the watch window";
+                StatusDetail = NextDepartureText + ".";
+                StatusColor = Color.FromArgb("#6B7280");
+                break;
+        }
+    }
+
+    public WatchRule Watch { get; }
+    public WatchEvaluation? Evaluation { get; }
+
+    public string Name => string.IsNullOrWhiteSpace(Watch.Name)
+        ? $"Line {Watch.RouteShortName}"
+        : Watch.Name;
+
+    public string RouteLine => string.IsNullOrWhiteSpace(Watch.Headsign)
+        ? $"Line {Watch.RouteShortName}"
+        : $"Line {Watch.RouteShortName} → {Watch.Headsign}";
+
+    public string BoardingLine => $"Board at {Watch.BoardingStopName}";
+
+    public string AlertLine => Watch.AlertStops.Count == 0
+        ? "No warning stops selected"
+        : "Warn at " + string.Join(", ",
+            Watch.AlertStops.OrderBy(a => a.StopSequence).Select(a => a.StopName));
+
+    public string WindowText { get; }
+    public string NextDepartureText { get; }
+    public string StatusTitle { get; }
+    public string StatusDetail { get; }
+    public Color StatusColor { get; }
+
+    public string LastSeenText => Evaluation is null
+        ? string.Empty
+        : $"updated {Evaluation.UpdatedAt.ToLocalTime():HH:mm:ss}";
+
+    private static string DescribeNextDeparture(WatchRule watch, DateTimeOffset now)
+    {
+        if (watch.DepartureMinutes.Count == 0)
+        {
+            return "No departure selected";
+        }
+
+        var local = now.ToLocalTime();
+
+        for (var offset = 0; offset <= 7; offset++)
+        {
+            var date = local.Date.AddDays(offset);
+            if (!RunsOn(watch.Days, date.DayOfWeek))
+            {
+                continue;
+            }
+
+            foreach (var departure in watch.DepartureMinutes.Order())
+            {
+                var candidate = new DateTimeOffset(
+                    DateTime.SpecifyKind(date.AddMinutes(departure), DateTimeKind.Local));
+
+                if (candidate <= local)
+                {
+                    continue;
+                }
+
+                var prefix = offset == 0 ? "Next departure" : $"Next departure {date:ddd}";
+                return $"{prefix} {departure / 60:00}:{departure % 60:00}";
+            }
+        }
+
+        return "No upcoming departure";
+    }
+
+    private static bool RunsOn(WeekdayFlags days, DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => days.HasFlag(WeekdayFlags.Monday),
+        DayOfWeek.Tuesday => days.HasFlag(WeekdayFlags.Tuesday),
+        DayOfWeek.Wednesday => days.HasFlag(WeekdayFlags.Wednesday),
+        DayOfWeek.Thursday => days.HasFlag(WeekdayFlags.Thursday),
+        DayOfWeek.Friday => days.HasFlag(WeekdayFlags.Friday),
+        DayOfWeek.Saturday => days.HasFlag(WeekdayFlags.Saturday),
+        _ => days.HasFlag(WeekdayFlags.Sunday),
+    };
 }
 
 /// <summary>Display wrapper for a fired alert in history.</summary>
