@@ -1,3 +1,5 @@
+using Android.App;
+using Android.Content;
 using Android.OS;
 using AndroidX.Core.Content;
 using BusPing.Services.Interfaces;
@@ -18,6 +20,21 @@ public sealed class AndroidWatchHost : IWatchHost
             if (status != PermissionStatus.Granted)
             {
                 await Permissions.RequestAsync<Permissions.PostNotifications>();
+            }
+        }
+
+        // Exact alarms are needed for a reliable automatic start. If the user
+        // has not granted "Alarms & reminders", ask once and continue with
+        // inexact alarms.
+        if (OperatingSystem.IsAndroidVersionAtLeast(31))
+        {
+            var alarmManager = (AlarmManager?)Platform.AppContext.GetSystemService(Context.AlarmService);
+            if (alarmManager is not null && !alarmManager.CanScheduleExactAlarms())
+            {
+                var request = new Intent(global::Android.Provider.Settings.ActionRequestScheduleExactAlarm);
+                request.SetData(global::Android.Net.Uri.Parse(
+                    $"package:{Platform.AppContext.PackageName}"));
+                Platform.CurrentActivity?.StartActivity(request);
             }
         }
 

@@ -6,12 +6,13 @@ notification **before** the bus reaches your stop.
 You pick a line, a direction, your boarding stop and one or more stops earlier in
 the trip. You also choose the exact scheduled departures from that stop (e.g.
 07:16 and 07:46 on Mon/Wed/Fri), so only the buses serving those runs alert you.
-When you board at (or near) the start of the line, the three stops before the
-terminus of the opposite run can be selected too — that is the bus that will
-arrive and then become yours. BusPing downloads the operator's GTFS schedule,
-polls the live GPS feed every few seconds, computes an ETA along the remaining
-stop sequence, and fires a high-priority notification when the bus reaches a
-selected stop or gets close to yours.
+BusPing starts and stops watching automatically around those windows. When you
+board at (or near) the start of the line, the three stops before the terminus of
+the opposite run can be selected too — that is the bus that will arrive and then
+become yours. BusPing downloads the operator's GTFS schedule, polls the live GPS
+feed every few seconds, computes an ETA along the remaining stop sequence, and
+fires a high-priority notification when the bus reaches a selected stop or gets
+close to yours.
 
 ## Screens
 
@@ -101,9 +102,9 @@ cache is in the app cache directory.
 
 ## Known limitations
 
-- The watcher must be started from the app; exact-time window scheduling
-  (`AlarmManager`) is the next step. A force-stopped app cannot alert until it is
-  opened again.
+- The watcher starts and stops automatically around each watch window using
+  `AlarmManager` (exact alarms when the system permission is granted). A
+  force-stopped app cannot alert until it is opened again.
 - Aggressive OEM battery managers (Xiaomi, Samsung, Huawei) may still kill the
   service; allow BusPing to run in the background.
 - Android 15 limits `dataSync` foreground services to 6 hours per 24 hours.

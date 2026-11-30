@@ -9,11 +9,14 @@ public sealed partial class WatchesViewModel : BaseViewModel
 {
     private readonly IWatchRepository _repository;
     private readonly ISettingsService _settings;
+    private readonly IWatchScheduler _scheduler;
 
-    public WatchesViewModel(IWatchRepository repository, ISettingsService settings)
+    public WatchesViewModel(
+        IWatchRepository repository, ISettingsService settings, IWatchScheduler scheduler)
     {
         _repository = repository;
         _settings = settings;
+        _scheduler = scheduler;
         Title = "Watches";
     }
 
@@ -62,6 +65,7 @@ public sealed partial class WatchesViewModel : BaseViewModel
 
         card.Watch.Enabled = !card.Watch.Enabled;
         await _repository.UpsertAsync(card.Watch);
+        await _scheduler.RescheduleAllAsync();
         await LoadAsync();
     }
 
@@ -88,6 +92,7 @@ public sealed partial class WatchesViewModel : BaseViewModel
         }
 
         await _repository.DeleteAsync(card.Watch.Id);
+        await _scheduler.RescheduleAllAsync();
         await LoadAsync();
     }
 

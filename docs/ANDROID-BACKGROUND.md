@@ -58,7 +58,8 @@ Stop foreground service, release wake lock
 ```
 
 For the MVP, also provide a manual **Start watching / Stop watching** button on
-the Dashboard. It makes the demo reliable even if exact alarms are not granted.
+the Dashboard. It makes testing easy; normally the `AlarmManager` alarms start
+and stop the service around each watch window.
 
 ---
 
@@ -236,8 +237,8 @@ else
 ```
 
 Android 12+ throws `ForegroundServiceStartNotAllowedException` if the app tries
-to start the service from the background without an exemption. The MVP starts it
-from the visible app; exact-alarm broadcasts are the scheduled-start path.
+to start the service from the background without an exemption. Scheduled exact
+alarms provide that exemption; the manual button starts it from the visible app.
 
 ---
 

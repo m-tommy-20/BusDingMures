@@ -92,6 +92,7 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
     private readonly IGtfsService _gtfs;
     private readonly IWatchRepository _repository;
     private readonly ISettingsService _settings;
+    private readonly IWatchScheduler _scheduler;
 
     private GtfsData? _data;
     private Guid? _editingId;
@@ -99,11 +100,15 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
     private bool _initialized;
 
     public WatchEditorViewModel(
-        IGtfsService gtfs, IWatchRepository repository, ISettingsService settings)
+        IGtfsService gtfs,
+        IWatchRepository repository,
+        ISettingsService settings,
+        IWatchScheduler scheduler)
     {
         _gtfs = gtfs;
         _repository = repository;
         _settings = settings;
+        _scheduler = scheduler;
 
         Title = "New watch";
         _leadMinutes = settings.Current.DefaultLeadMinutes;
@@ -646,6 +651,7 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
             .ToList();
 
         await _repository.UpsertAsync(watch);
+        await _scheduler.RescheduleAllAsync();
         StatusMessage = "Watch saved";
         HasError = false;
         await Shell.Current.GoToAsync("..");

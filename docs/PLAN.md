@@ -605,6 +605,9 @@ Working and building (`net10.0-android`):
 - Incoming-run warnings: when boarding within the first three stops, the last
   three stops of the opposite run (the bus that becomes yours at the terminus)
   can be selected as warnings too.
+- Automatic window scheduling: `AlarmManager` starts the foreground service a
+  few minutes before the first selected departure and stops it after the last,
+  with boot/time-change rescheduling and exact alarms when permitted.
 - Watch CRUD + enable/disable + delete confirmation, JSON persistence.
 - `EtaService`: distance along remaining stop sequence, clamped effective speed,
   dwell time, blending with the operator's reported delay.
@@ -635,9 +638,9 @@ body; the second alert confirms the cooldown is per stop, not per watch.
 Next, in priority order:
 
 1. Dashboard "next bus per watch" countdown + in-app alert banner.
-2. Exact `AlarmManager` scheduling so watching starts before the configured
-   window; permission and battery-optimization guidance screens.
+2. Battery-optimization guidance screen (automatic window start is now
+   implemented).
 3. Optional module: CSV/JSON export of watches and history.
 4. Unit tests for ETA blending, alias matching and dedupe.
-5. Screenshots + the 2–3 page written documentation.
+5. Screenshots + the 2-3 page written documentation.
 

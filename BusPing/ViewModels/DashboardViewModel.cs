@@ -12,19 +12,22 @@ public sealed partial class DashboardViewModel : BaseViewModel
     private readonly IWatchRepository _watches;
     private readonly IWatchHost _host;
     private readonly IWatchScheduleSynchronizer _scheduleSync;
+    private readonly IWatchScheduler _scheduler;
 
     public DashboardViewModel(
         IGtfsService gtfs,
         ILiveVehicleService live,
         IWatchRepository watches,
         IWatchHost host,
-        IWatchScheduleSynchronizer scheduleSync)
+        IWatchScheduleSynchronizer scheduleSync,
+        IWatchScheduler scheduler)
     {
         _gtfs = gtfs;
         _live = live;
         _watches = watches;
         _host = host;
         _scheduleSync = scheduleSync;
+        _scheduler = scheduler;
         Title = "Dashboard";
         _isWatching = host.IsRunning;
     }
@@ -73,6 +76,7 @@ public sealed partial class DashboardViewModel : BaseViewModel
         }
 
         await RefreshAsync();
+        await _scheduler.RescheduleAllAsync();
     }
 
     [RelayCommand]
