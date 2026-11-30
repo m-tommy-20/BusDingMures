@@ -5,8 +5,13 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     Title="Alerts">
 
-    <Grid Padding="16">
-        <CollectionView ItemsSource="{Binding Alerts}">
+    <Grid Padding="16" RowDefinitions="Auto,*" RowSpacing="8">
+        <Button Text="Close"
+                Command="{Binding CloseCommand}"
+                HorizontalOptions="End"
+                FontSize="12"
+                Padding="12,4" />
+        <CollectionView Grid.Row="1" ItemsSource="{Binding Alerts}">
             <CollectionView.Header>
                 <VerticalStackLayout Spacing="10" Padding="0,0,0,10">
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="12">

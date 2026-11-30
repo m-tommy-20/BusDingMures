@@ -19,7 +19,6 @@ public partial class AppShell : Shell
 
         Routing.RegisterRoute(nameof(WatchEditorPage), new DiRouteFactory<WatchEditorPage>(services));
         Routing.RegisterRoute(nameof(BatteryHelpPage), new DiRouteFactory<BatteryHelpPage>(services));
-        Routing.RegisterRoute(nameof(AlertsPage), new DiRouteFactory<AlertsPage>(services));
     }
 
     /// <summary>Creates a page from the DI container for a registered Shell route.</summary>

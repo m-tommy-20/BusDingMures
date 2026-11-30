@@ -2,6 +2,7 @@ using BusPing.Models;
 using BusPing.Services.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace BusPing.ViewModels;
 
@@ -11,17 +12,20 @@ public sealed partial class SettingsViewModel : BaseViewModel
     private readonly IGtfsService _gtfs;
     private readonly IWatchScheduleSynchronizer _scheduleSync;
     private readonly IBatteryOptimizationService _battery;
+    private readonly IServiceProvider _services;
 
     public SettingsViewModel(
         ISettingsService settings,
         IGtfsService gtfs,
         IWatchScheduleSynchronizer scheduleSync,
-        IBatteryOptimizationService battery)
+        IBatteryOptimizationService battery,
+        IServiceProvider services)
     {
         _settings = settings;
         _gtfs = gtfs;
         _scheduleSync = scheduleSync;
         _battery = battery;
+        _services = services;
         _isBatteryExempt = battery.IsExempt;
         _devModeUnlocked = Preferences.Get("dev.unlocked", false);
 
@@ -85,8 +89,11 @@ public sealed partial class SettingsViewModel : BaseViewModel
     }
 
     [RelayCommand]
-    private static Task OpenAlertHistoryAsync() =>
-        Shell.Current.GoToAsync(nameof(Views.AlertsPage));
+    private async Task OpenAlertHistoryAsync()
+    {
+        var page = _services.GetRequiredService<Views.AlertsPage>();
+        await Shell.Current.Navigation.PushModalAsync(page);
+    }
 
     public string BatterySummary => IsBatteryExempt
         ? "BusPing is exempt from battery optimisation."

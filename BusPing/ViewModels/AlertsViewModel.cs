@@ -77,6 +77,9 @@ public sealed partial class AlertsViewModel : BaseViewModel
     }
 
     [RelayCommand]
+    private static Task CloseAsync() => Shell.Current.Navigation.PopModalAsync();
+
+    [RelayCommand]
     private async Task ClearAsync()
     {
         if (_settings.Current.ConfirmBeforeDelete && Shell.Current is { } shell)
