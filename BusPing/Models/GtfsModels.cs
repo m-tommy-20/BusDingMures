@@ -47,6 +47,7 @@ public sealed class StopTime
     public int DepartureSeconds { get; init; }
 
     public TimeSpan Arrival => TimeSpan.FromSeconds(ArrivalSeconds);
+    public TimeSpan Departure => TimeSpan.FromSeconds(DepartureSeconds);
 }
 
 /// <summary>Service availability from calendar.txt.</summary>

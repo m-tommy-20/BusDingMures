@@ -263,9 +263,13 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
                      .OrderBy(g => g.Key, StringComparer.Ordinal))
         {
             var firstTrip = group.OrderBy(t => t.Id, StringComparer.Ordinal).First();
+            var firstCall = _data.StopTimes(firstTrip.Id).FirstOrDefault();
+            var origin = firstCall is null ? string.Empty : _data.FindStop(firstCall.StopId)?.Name ?? string.Empty;
             var label = string.IsNullOrWhiteSpace(firstTrip.Headsign)
                 ? $"Direction {group.Key}"
-                : $"→ {firstTrip.Headsign}";
+                : string.IsNullOrEmpty(origin)
+                    ? $"→ {firstTrip.Headsign}"
+                    : $"{origin} → {firstTrip.Headsign}";
 
             Directions.Add(new DirectionOption(group.Key, label, firstTrip));
         }

@@ -7,17 +7,18 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace BusPing.ViewModels;
 
-public sealed record DirectionOption(string DirectionId, string Label, Trip FirstTrip);
-
 public sealed partial class RoutesViewModel : BaseViewModel
 {
     private readonly IGtfsService _gtfs;
+    private readonly ILiveVehicleService _live;
     private GtfsData? _data;
     private List<RouteItemViewModel> _allRoutes = [];
+    private string _originName = string.Empty;
 
-    public RoutesViewModel(IGtfsService gtfs)
+    public RoutesViewModel(IGtfsService gtfs, ILiveVehicleService live)
     {
         _gtfs = gtfs;
+        _live = live;
         Title = "Routes";
     }
 
@@ -33,18 +34,28 @@ public sealed partial class RoutesViewModel : BaseViewModel
     private DirectionOption? _selectedDirection;
 
     [ObservableProperty]
+    private DepartureOption? _selectedDeparture;
+
+    [ObservableProperty]
     private string _timelineSummary = "Choose a line to see its stops";
 
+    [ObservableProperty]
+    private string _departuresDayText = string.Empty;
+
     public ObservableCollection<RouteItemViewModel> Routes { get; } = [];
-
     public ObservableCollection<DirectionOption> Directions { get; } = [];
-
+    public ObservableCollection<DepartureOption> Departures { get; } = [];
     public ObservableCollection<TimelineStopViewModel> Timeline { get; } = [];
+    public ObservableCollection<CurrentLocationItem> CurrentLocations { get; } = [];
+
+    public bool HasLocations => CurrentLocations.Count > 0;
+    public bool HasNoLocations => !HasLocations;
 
     public async Task InitializeAsync()
     {
         if (_data is not null)
         {
+            await RefreshLocationsAsync();
             return;
         }
 
@@ -66,6 +77,7 @@ public sealed partial class RoutesViewModel : BaseViewModel
                 .ToList();
 
             ApplyFilter();
+            await RefreshLocationsAsync();
         }
         catch (Exception ex)
         {
@@ -85,67 +97,264 @@ public sealed partial class RoutesViewModel : BaseViewModel
         _allRoutes = [];
         Routes.Clear();
         Directions.Clear();
+        Departures.Clear();
         Timeline.Clear();
+        CurrentLocations.Clear();
         TimelineSummary = "Choose a line to see its stops";
+        DeparturesDayText = string.Empty;
         await InitializeAsync();
+    }
+
+    [RelayCommand]
+    private async Task RefreshLocationsAsync()
+    {
+        CurrentLocations.Clear();
+
+        if (_data is null || SelectedRoute is null)
+        {
+            OnPropertyChanged(nameof(HasLocations));
+            OnPropertyChanged(nameof(HasNoLocations));
+            return;
+        }
+
+        try
+        {
+            var vehicles = await _live.GetVehiclesAsync();
+            var today = DateOnly.FromDateTime(DateTime.Now);
+
+            foreach (var vehicle in vehicles.Where(v =>
+                         RouteMatcher.Matches(
+                             SelectedRoute.Route.ShortName,
+                             SelectedRoute.Route.Id,
+                             v.Route,
+                             v.RouteId)))
+            {
+                var trip = vehicle.TripId is { } tripId ? _data.FindTrip(tripId) : null;
+                trip ??= TripMatcher.Match(_data, vehicle, SelectedRoute.Route.Id, today)?.Trip;
+
+                var stopName = vehicle.Schedule?.StopName;
+                var atStop = false;
+
+                if (!string.IsNullOrEmpty(stopName))
+                {
+                    var stop = _data.Stops.Values.FirstOrDefault(s => s.Name == stopName);
+                    atStop = stop is not null && Geo.DistanceMeters(stop, vehicle) <= 150;
+                }
+                else if (trip is not null)
+                {
+                    Stop? nearest = null;
+                    var best = double.MaxValue;
+
+                    foreach (var call in _data.StopTimes(trip.Id))
+                    {
+                        if (_data.FindStop(call.StopId) is not { } stop)
+                        {
+                            continue;
+                        }
+
+                        var distance = Geo.DistanceMeters(stop, vehicle);
+                        if (distance < best)
+                        {
+                            best = distance;
+                            nearest = stop;
+                        }
+                    }
+
+                    if (nearest is not null)
+                    {
+                        stopName = nearest.Name;
+                        atStop = best <= 150;
+                    }
+                }
+
+                if (string.IsNullOrEmpty(stopName))
+                {
+                    var nearest = _data.Stops.Values
+                        .OrderBy(s => Geo.DistanceMeters(s, vehicle))
+                        .FirstOrDefault();
+
+                    if (nearest is not null)
+                    {
+                        stopName = nearest.Name;
+                        atStop = Geo.DistanceMeters(nearest, vehicle) <= 150;
+                    }
+                }
+
+                if (!string.IsNullOrEmpty(stopName))
+                {
+                    CurrentLocations.Add(new CurrentLocationItem(
+                        vehicle.VehicleId,
+                        trip?.Headsign ?? vehicle.Headsign ?? string.Empty,
+                        atStop,
+                        stopName));
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+            HasError = true;
+        }
+        finally
+        {
+            OnPropertyChanged(nameof(HasLocations));
+            OnPropertyChanged(nameof(HasNoLocations));
+        }
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
 
     partial void OnSelectedRouteChanged(RouteItemViewModel? value)
     {
+        Directions.Clear();
+        Departures.Clear();
+        Timeline.Clear();
+
         if (value is null || _data is null)
         {
-            Directions.Clear();
-            Timeline.Clear();
             return;
         }
 
-        Directions.Clear();
-        var directions = _data.Trips.Values
-            .Where(t => t.RouteId == value.Route.Id)
-            .GroupBy(t => t.DirectionId)
-            .OrderBy(g => g.Key, StringComparer.Ordinal)
-            .Select(g =>
-            {
-                var firstTrip = g.OrderBy(t => t.Id, StringComparer.Ordinal).First();
-                var label = string.IsNullOrWhiteSpace(firstTrip.Headsign)
-                    ? $"Direction {g.Key}"
-                    : $"→ {firstTrip.Headsign}";
-                return new DirectionOption(g.Key, label, firstTrip);
-            })
-            .ToList();
-
-        foreach (var direction in directions)
+        foreach (var group in _data.Trips.Values
+                     .Where(t => t.RouteId == value.Route.Id)
+                     .GroupBy(t => t.DirectionId)
+                     .OrderBy(g => g.Key, StringComparer.Ordinal))
         {
-            Directions.Add(direction);
+            var firstTrip = group.OrderBy(t => t.Id, StringComparer.Ordinal).First();
+            var firstCall = _data.StopTimes(firstTrip.Id).FirstOrDefault();
+            var origin = firstCall is null ? string.Empty : _data.FindStop(firstCall.StopId)?.Name ?? string.Empty;
+            var headsign = firstTrip.Headsign?.Trim() ?? string.Empty;
+
+            var label = !string.IsNullOrEmpty(origin) && !string.IsNullOrEmpty(headsign)
+                ? $"{origin} → {headsign}"
+                : !string.IsNullOrEmpty(headsign)
+                    ? $"→ {headsign}"
+                    : $"Direction {group.Key}";
+
+            Directions.Add(new DirectionOption(group.Key, label, firstTrip));
         }
 
         SelectedDirection = Directions.FirstOrDefault();
+        _ = RefreshLocationsAsync();
     }
 
     partial void OnSelectedDirectionChanged(DirectionOption? value)
     {
-        Timeline.Clear();
-        if (value is null || _data is null)
+        BuildDepartures(value);
+    }
+
+    partial void OnSelectedDepartureChanged(DepartureOption? value) => BuildTimeline(value);
+
+    private void BuildDepartures(DirectionOption? direction)
+    {
+        Departures.Clear();
+        SelectedDeparture = null;
+        DeparturesDayText = string.Empty;
+
+        if (direction is null || _data is null || SelectedRoute is null)
         {
+            TimelineSummary = "Choose a line and a direction";
             return;
         }
 
-        var stopTimes = _data.StopTimes(value.FirstTrip.Id);
-        foreach (var stopTime in stopTimes)
+        var now = DateTimeOffset.Now;
+        var nowMinutes = now.Hour * 60 + now.Minute;
+
+        for (var offset = 0; offset <= 7; offset++)
         {
-            if (_data.FindStop(stopTime.StopId) is { } stop)
+            var date = now.LocalDateTime.Date.AddDays(offset);
+            var serviceDate = DateOnly.FromDateTime(date);
+
+            var trips = _data.Trips.Values.Where(t =>
+                t.RouteId == SelectedRoute.Route.Id &&
+                t.DirectionId == direction.DirectionId &&
+                _data.IsServiceRunning(t.ServiceId, serviceDate)).ToList();
+
+            if (trips.Count == 0)
             {
-                Timeline.Add(new TimelineStopViewModel(stopTime, stop));
+                continue;
+            }
+
+            var byTime = new SortedDictionary<int, DepartureOption>();
+
+            foreach (var trip in trips)
+            {
+                var first = _data.StopTimes(trip.Id).FirstOrDefault();
+                if (first is null)
+                {
+                    continue;
+                }
+
+                var minutes = first.DepartureSeconds / 60 % (24 * 60);
+                byTime.TryAdd(minutes, new DepartureOption(
+                    minutes, $"{minutes / 60:00}:{minutes % 60:00}", trip.Id));
+            }
+
+            if (byTime.Count == 0)
+            {
+                continue;
+            }
+
+            // On the current day, skip if every departure has already left.
+            var upcoming = offset == 0
+                ? byTime.Keys.Where(m => m >= nowMinutes).ToList()
+                : byTime.Keys.ToList();
+
+            if (upcoming.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (var option in byTime.Values)
+            {
+                Departures.Add(option);
+            }
+
+            _originName = _data.FindStop(
+                _data.StopTimes(byTime.Values.First().TripId).First().StopId)?.Name ?? string.Empty;
+
+            DeparturesDayText = offset switch
+            {
+                0 => "Today",
+                1 => "Tomorrow",
+                _ => date.ToString("dddd"),
+            };
+
+            SelectedDeparture = Departures.FirstOrDefault(d => d.Minutes >= nowMinutes)
+                                ?? Departures.First();
+            return;
+        }
+
+        DeparturesDayText = "No service in the next 7 days";
+        TimelineSummary = "No scheduled departures";
+    }
+
+    private void BuildTimeline(DepartureOption? departure)
+    {
+        Timeline.Clear();
+
+        if (departure is null || _data is null)
+        {
+            TimelineSummary = "Choose a departure";
+            return;
+        }
+
+        var calls = _data.StopTimes(departure.TripId);
+        foreach (var call in calls)
+        {
+            if (_data.FindStop(call.StopId) is { } stop)
+            {
+                Timeline.Add(new TimelineStopViewModel(call, stop));
             }
         }
 
-        var first = stopTimes.FirstOrDefault();
-        var last = stopTimes.LastOrDefault();
+        var first = calls.FirstOrDefault();
+        var last = calls.LastOrDefault();
         TimelineSummary = first is null || last is null
-            ? "No scheduled stops for this direction"
-            : $"{stopTimes.Count} stops · departs {Time(first.DepartureSeconds)} · arrives {Time(last.ArrivalSeconds)}";
+            ? "No scheduled stops for this departure"
+            : $"Departure {first.Departure.Hours:00}:{first.Departure.Minutes:00} " +
+              $"from {_originName} · {calls.Count} stops · " +
+              $"arrives {last.Arrival.Hours:00}:{last.Arrival.Minutes:00}";
     }
 
     private void ApplyFilter()
@@ -164,6 +373,4 @@ public sealed partial class RoutesViewModel : BaseViewModel
             Routes.Add(route);
         }
     }
-
-    private static string Time(int seconds) => $"{seconds / 3600:00}:{seconds / 60 % 60:00}";
 }

@@ -17,6 +17,9 @@ public abstract partial class BaseViewModel : ObservableObject
     private bool _hasError;
 }
 
+/// <summary>A direction of a route with its origin/destination label.</summary>
+public sealed record DirectionOption(string DirectionId, string Label, Trip FirstTrip);
+
 /// <summary>Display wrapper for a route in the routes list.</summary>
 public sealed class RouteItemViewModel
 {
@@ -278,6 +281,29 @@ public sealed class DashboardWatchCard
         DayOfWeek.Saturday => days.HasFlag(WeekdayFlags.Saturday),
         _ => days.HasFlag(WeekdayFlags.Sunday),
     };
+}
+
+/// <summary>Live position summary for a route's vehicles.</summary>
+public sealed class CurrentLocationItem
+{
+    public CurrentLocationItem(string vehicleId, string headsign, bool atStop, string stopName)
+    {
+        VehicleId = vehicleId;
+        Headsign = headsign;
+        AtStop = atStop;
+        StopName = stopName;
+    }
+
+    public string VehicleId { get; }
+    public string Headsign { get; }
+    public bool AtStop { get; }
+    public string StopName { get; }
+
+    public string Title => string.IsNullOrWhiteSpace(Headsign)
+        ? $"Bus {VehicleId}"
+        : $"Bus {VehicleId} → {Headsign}";
+
+    public string Detail => AtStop ? $"At {StopName}" : $"Heading to {StopName}";
 }
 
 /// <summary>Display wrapper for a fired alert in history.</summary>

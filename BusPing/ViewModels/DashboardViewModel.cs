@@ -108,7 +108,8 @@ public sealed partial class DashboardViewModel : BaseViewModel
         Watches.Clear();
         foreach (var rule in _rules
                      .Where(r => r.Enabled)
-                     .OrderBy(r => r.RouteShortName))
+                     .OrderBy(r => NextDepartureAt(r, now) ?? DateTimeOffset.MaxValue)
+                     .ThenBy(r => r.RouteShortName))
         {
             Watches.Add(new DashboardWatchCard(
                 rule,
@@ -119,6 +120,50 @@ public sealed partial class DashboardViewModel : BaseViewModel
                 _settings.Current.DeveloperModeUnlocked));
         }
     }
+
+    /// <summary>Next departure as an instant, used to sort the dashboard.</summary>
+    private static DateTimeOffset? NextDepartureAt(WatchRule watch, DateTimeOffset now)
+    {
+        if (watch.DepartureMinutes.Count == 0)
+        {
+            return null;
+        }
+
+        var local = now.ToLocalTime();
+
+        for (var offset = 0; offset <= 7; offset++)
+        {
+            var date = local.Date.AddDays(offset);
+            if (!RunsOn(watch.Days, date.DayOfWeek))
+            {
+                continue;
+            }
+
+            foreach (var departure in watch.DepartureMinutes.Order())
+            {
+                var candidate = new DateTimeOffset(
+                    DateTime.SpecifyKind(date.AddMinutes(departure), DateTimeKind.Local));
+
+                if (candidate >= local)
+                {
+                    return candidate;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static bool RunsOn(WeekdayFlags days, DayOfWeek day) => day switch
+    {
+        DayOfWeek.Monday => days.HasFlag(WeekdayFlags.Monday),
+        DayOfWeek.Tuesday => days.HasFlag(WeekdayFlags.Tuesday),
+        DayOfWeek.Wednesday => days.HasFlag(WeekdayFlags.Wednesday),
+        DayOfWeek.Thursday => days.HasFlag(WeekdayFlags.Thursday),
+        DayOfWeek.Friday => days.HasFlag(WeekdayFlags.Friday),
+        DayOfWeek.Saturday => days.HasFlag(WeekdayFlags.Saturday),
+        _ => days.HasFlag(WeekdayFlags.Sunday),
+    };
 
     /// <summary>First stop of the direction, falling back to the saved value.</summary>
     private string? OriginFor(WatchRule watch)
