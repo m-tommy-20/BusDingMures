@@ -59,20 +59,37 @@ public sealed class TimelineStopViewModel
 /// <summary>Display wrapper for a watch rule in lists.</summary>
 public sealed class WatchCardViewModel
 {
-    public WatchCardViewModel(WatchRule watch)
+    public WatchCardViewModel(WatchRule watch, string? originName = null)
     {
         Watch = watch;
+        Origin = string.IsNullOrWhiteSpace(originName) ? watch.OriginStopName : originName;
     }
 
     public WatchRule Watch { get; }
+    public string Origin { get; }
 
     public string Name => string.IsNullOrWhiteSpace(Watch.Name)
         ? $"Line {Watch.RouteShortName}"
         : Watch.Name;
 
-    public string RouteLine => string.IsNullOrWhiteSpace(Watch.Headsign)
-        ? $"Line {Watch.RouteShortName}"
-        : $"Line {Watch.RouteShortName} → {Watch.Headsign}";
+    /// <summary>"Line 26 : Sapientia → Aleea Carpați".</summary>
+    public string Title
+    {
+        get
+        {
+            var line = $"Line {Watch.RouteShortName}";
+            var destination = Watch.Headsign?.Trim() ?? string.Empty;
+
+            if (!string.IsNullOrEmpty(Origin) && !string.IsNullOrEmpty(destination))
+            {
+                return $"{line} : {Origin} → {destination}";
+            }
+
+            return string.IsNullOrEmpty(destination) ? line : $"{line} → {destination}";
+        }
+    }
+
+    public string RouteLine => Title;
 
     public string BoardingLine => $"Board at {Watch.BoardingStopName}";
 
@@ -125,20 +142,24 @@ public sealed class WatchCardViewModel
 public sealed class DashboardWatchCard
 {
     public DashboardWatchCard(
-        WatchRule watch, WatchEvaluation? evaluation, bool serviceRunning, DateTimeOffset now)
+        WatchRule watch, string? originName, WatchEvaluation? evaluation, bool serviceRunning, DateTimeOffset now)
     {
         Watch = watch;
         Evaluation = evaluation;
 
-        WindowText = new WatchCardViewModel(watch).WindowText;
+        var card = new WatchCardViewModel(watch, originName);
+        Title = card.Title;
+        WindowText = card.WindowText;
         NextDepartureText = DescribeNextDeparture(watch, now);
 
         var state = evaluation?.State ?? WatchEvaluationState.OutsideWindow;
 
         if (!serviceRunning)
         {
-            StatusTitle = "Background watching is off";
-            StatusDetail = NextDepartureText + " · start watching to receive alerts.";
+            // Watching is expected to be on via alarms; do not surface "off"
+            // as a user-facing state (developer section shows it).
+            StatusTitle = string.Empty;
+            StatusDetail = NextDepartureText + ".";
             StatusColor = Color.FromArgb("#6B7280");
             return;
         }
@@ -182,13 +203,7 @@ public sealed class DashboardWatchCard
     public WatchRule Watch { get; }
     public WatchEvaluation? Evaluation { get; }
 
-    public string Name => string.IsNullOrWhiteSpace(Watch.Name)
-        ? $"Line {Watch.RouteShortName}"
-        : Watch.Name;
-
-    public string RouteLine => string.IsNullOrWhiteSpace(Watch.Headsign)
-        ? $"Line {Watch.RouteShortName}"
-        : $"Line {Watch.RouteShortName} → {Watch.Headsign}";
+    public string Title { get; }
 
     public string BoardingLine => $"Board at {Watch.BoardingStopName}";
 

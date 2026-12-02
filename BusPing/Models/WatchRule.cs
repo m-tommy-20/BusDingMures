@@ -46,6 +46,9 @@ public sealed class WatchRule
     public string DirectionId { get; set; } = "0";
     public string Headsign { get; set; } = string.Empty;
 
+    /// <summary>First stop of the direction, for the "Line X : A → B" title.</summary>
+    public string OriginStopName { get; set; } = string.Empty;
+
     public string BoardingStopId { get; set; } = string.Empty;
     public string BoardingStopName { get; set; } = string.Empty;
 

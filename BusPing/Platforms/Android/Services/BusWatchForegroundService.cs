@@ -37,7 +37,7 @@ public sealed class BusWatchForegroundService : Service
 
         AndroidNotificationService.EnsureChannels();
         var notification = AndroidNotificationService.BuildServiceNotification(
-            this, "Starting…");
+            this, "Watching your saved buses");
 
         if (OperatingSystem.IsAndroidVersionAtLeast(29))
         {
@@ -68,7 +68,6 @@ public sealed class BusWatchForegroundService : Service
             var services = IPlatformApplication.Current?.Services;
             var engine = services?.GetService<IAlertEngine>();
             var settings = services?.GetService<ISettingsService>();
-            var notifications = services?.GetService<INotificationService>();
 
             if (engine is null)
             {
@@ -83,13 +82,6 @@ public sealed class BusWatchForegroundService : Service
                 try
                 {
                     await engine.TickAsync(cancellationToken);
-
-                    if (notifications is not null)
-                    {
-                        await notifications.UpdateStatusAsync(
-                            $"Last check {DateTime.Now:HH:mm:ss} · tap to open", cancellationToken);
-                    }
-
                     delay = TimeSpan.FromSeconds(settings?.Current.PollSeconds ?? 10);
                 }
                 catch (System.OperationCanceledException)

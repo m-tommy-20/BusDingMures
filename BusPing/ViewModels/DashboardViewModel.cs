@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using BusPing.Models;
+using BusPing.Services;
 using BusPing.Services.Interfaces;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -62,6 +63,9 @@ public sealed partial class DashboardViewModel : BaseViewModel
     private bool _isWatching;
 
     [ObservableProperty]
+    private bool _isRefreshing;
+
+    [ObservableProperty]
     private bool _showBatteryWarning;
 
     [ObservableProperty]
@@ -95,14 +99,37 @@ public sealed partial class DashboardViewModel : BaseViewModel
         var running = _host.IsRunning;
 
         Watches.Clear();
-        foreach (var rule in _rules.OrderBy(r => r.RouteShortName))
+        foreach (var rule in _rules
+                     .Where(r => r.Enabled)
+                     .OrderBy(r => r.RouteShortName))
         {
             Watches.Add(new DashboardWatchCard(
                 rule,
+                OriginFor(rule),
                 _engine.Evaluations.GetValueOrDefault(rule.Id),
                 running,
                 now));
         }
+    }
+
+    /// <summary>First stop of the direction, falling back to the saved value.</summary>
+    private string? OriginFor(WatchRule watch)
+    {
+        if (!string.IsNullOrWhiteSpace(watch.OriginStopName))
+        {
+            return watch.OriginStopName;
+        }
+
+        var data = _gtfs.Current;
+        if (data is null)
+        {
+            return null;
+        }
+
+        var trip = data.Trips.Values.FirstOrDefault(t =>
+            t.RouteId == watch.RouteId && t.DirectionId == watch.DirectionId);
+        var first = trip is null ? null : data.StopTimes(trip.Id).FirstOrDefault();
+        return first is null ? null : data.FindStop(first.StopId)?.Name;
     }
 
     public async Task InitializeAsync()
@@ -128,6 +155,7 @@ public sealed partial class DashboardViewModel : BaseViewModel
         }
 
         IsBusy = true;
+        IsRefreshing = true;
         HasError = false;
 
         try
@@ -156,6 +184,7 @@ public sealed partial class DashboardViewModel : BaseViewModel
         finally
         {
             IsBusy = false;
+            IsRefreshing = false;
         }
     }
 

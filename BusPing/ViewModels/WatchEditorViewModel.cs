@@ -624,6 +624,10 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
         watch.RouteShortName = SelectedRoute.ShortName;
         watch.DirectionId = SelectedDirection.DirectionId;
         watch.Headsign = SelectedDirection.FirstTrip.Headsign;
+        watch.OriginStopName = _data is not null
+            ? _data.FindStop(_data.StopTimes(SelectedDirection.FirstTrip.Id).FirstOrDefault()?.StopId ?? string.Empty)?.Name
+              ?? string.Empty
+            : string.Empty;
         watch.BoardingStopId = boarding.Stop.Id;
         watch.BoardingStopName = boarding.Name;
         watch.BoardingSequence = boarding.StopTime.Sequence;

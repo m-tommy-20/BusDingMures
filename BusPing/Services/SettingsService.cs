@@ -47,8 +47,32 @@ public sealed class SettingsService : ISettingsService
 
         Current = settings.Clone();
         ApplyTheme();
+        FlushPreferences();
         Changed?.Invoke(this, EventArgs.Empty);
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// MAUI Preferences writes asynchronously; a process kill right after a
+    /// change (e.g. an app update or force-stop) can roll the file back. An
+    /// empty commit flushes the current state synchronously.
+    /// </summary>
+    private static void FlushPreferences()
+    {
+#if ANDROID
+        try
+        {
+            var context = global::Android.App.Application.Context;
+            var prefs = context.GetSharedPreferences(
+                $"{context.PackageName}_preferences",
+                global::Android.Content.FileCreationMode.Private);
+            prefs.Edit()?.Commit();
+        }
+        catch
+        {
+            // Never let a flush failure break saving.
+        }
+#endif
     }
 
     public void ApplyTheme() => ApplyTheme(Current.Theme);

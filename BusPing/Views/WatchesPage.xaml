@@ -38,7 +38,7 @@
                         <VerticalStackLayout Spacing="6">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                                 <Label Grid.Column="0"
-                                       Text="{Binding Name}"
+                                       Text="{Binding Title}"
                                        FontSize="16"
                                        FontAttributes="Bold" />
                                 <Label Grid.Column="1"
@@ -48,7 +48,6 @@
                                        VerticalOptions="Center" />
                             </Grid>
 
-                            <Label Text="{Binding RouteLine}" FontSize="13" />
                             <Label Text="{Binding BoardingLine}" FontSize="13" />
                             <Label Text="{Binding AlertLine}" FontSize="13" />
                             <Label Text="{Binding WindowText}" FontSize="12" Opacity="0.7" />

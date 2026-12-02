@@ -18,11 +18,11 @@ close to yours.
 
 | Tab | What it does |
 |---|---|
-| **Dashboard** | Schedule/live status, per-watch live card (matched bus, ETA, next departure), start/stop watching |
+| **Dashboard** | Schedule/live status, per-watch live card (matched bus, ETA, next departure); pull to refresh or updates every minute |
 | **Routes** | Search lines, switch direction, inspect the stop timeline |
 | **Watches** | List, create, edit, delete and enable/disable watch rules |
 | **Alerts** | Fired alerts with filters/summary: per-day counts, average ETA. Reached through the hidden developer section: tap **About** ten times in Settings, then **Alert history**. |
-| **Settings** | Theme, poll interval, default lead time, sound, delete confirmation, GTFS refresh, battery guidance |
+| **Settings** | Theme, watching start/stop, poll interval, default lead time, sound, delete confirmation, GTFS refresh, battery guidance |
 
 ## Data sources
 

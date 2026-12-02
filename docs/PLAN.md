@@ -615,7 +615,12 @@ Working and building (`net10.0-android`):
 - Dashboard live cards: each watch shows the matched vehicle, stops away, ETA,
   next stop, confidence (`GTFS-confirmed` / `direction detected`), the next
   departure and the last update time; states cover outside window, waiting,
-  incoming run and on trip.
+  incoming run and on trip. The card title is `Line X : Origin → Destination`,
+  disabled watches are hidden, and the list refreshes on pull-down or once a
+  minute.
+- Background watching lives in Settings; the foreground notification is
+  static (Android requires it for a foreground service) and no longer updates
+  on every poll. The developer section can hide itself again.
 - Design foundation: tokens (`Tokens.xaml`) for spacing, radii, type scale and
   fonts; shared styles (`ComponentStyles.xaml`) for cards, buttons, labels and
   inputs; reusable `SectionHeader`, `StatusChip` and `LineBadge` components.

@@ -13,19 +13,23 @@ public sealed partial class SettingsViewModel : BaseViewModel
     private readonly IWatchScheduleSynchronizer _scheduleSync;
     private readonly IBatteryOptimizationService _battery;
     private readonly IServiceProvider _services;
+    private readonly IWatchHost _host;
 
     public SettingsViewModel(
         ISettingsService settings,
         IGtfsService gtfs,
         IWatchScheduleSynchronizer scheduleSync,
         IBatteryOptimizationService battery,
-        IServiceProvider services)
+        IServiceProvider services,
+        IWatchHost host)
     {
         _settings = settings;
         _gtfs = gtfs;
         _scheduleSync = scheduleSync;
         _battery = battery;
         _services = services;
+        _host = host;
+        _isWatching = host.IsRunning;
         _isBatteryExempt = battery.IsExempt;
         _devModeUnlocked = Preferences.Get("dev.unlocked", false);
 
@@ -91,7 +95,71 @@ public sealed partial class SettingsViewModel : BaseViewModel
     [ObservableProperty]
     private bool _devModeUnlocked;
 
+    [ObservableProperty]
+    private bool _isWatching;
+
     private int _aboutTapCount;
+
+    public bool IsNotWatching => !IsWatching;
+
+    public string WatchingChipText => IsWatching ? "Watching" : "Off";
+    public string WatchingTone => IsWatching ? "Success" : "Neutral";
+
+    public string WatchingSummary => IsWatching
+        ? "Watching in the background. Alerts arrive even when the app is closed."
+        : "Watching is off. Normally your saved alarms start it automatically; you can start it here for testing.";
+
+    public string DevWatchingText => IsWatching
+        ? "Watcher: running (foreground service active)."
+        : "Watcher: off — start it in Background watching.";
+
+    partial void OnIsWatchingChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsNotWatching));
+        OnPropertyChanged(nameof(WatchingChipText));
+        OnPropertyChanged(nameof(WatchingTone));
+        OnPropertyChanged(nameof(WatchingSummary));
+        OnPropertyChanged(nameof(DevWatchingText));
+    }
+
+    public void RefreshWatchingStatus() => IsWatching = _host.IsRunning;
+
+    [RelayCommand]
+    private async Task StartWatchingAsync()
+    {
+        await _host.StartAsync();
+        for (var attempt = 0; attempt < 25 && !_host.IsRunning; attempt++)
+        {
+            await Task.Delay(100);
+        }
+
+        IsWatching = _host.IsRunning;
+        StatusMessage = IsWatching ? "Watching in the background." : "Android did not start the watcher.";
+        HasError = !IsWatching;
+    }
+
+    [RelayCommand]
+    private async Task StopWatchingAsync()
+    {
+        await _host.StopAsync();
+        for (var attempt = 0; attempt < 25 && _host.IsRunning; attempt++)
+        {
+            await Task.Delay(100);
+        }
+
+        IsWatching = _host.IsRunning;
+        StatusMessage = "Watching stopped.";
+        HasError = false;
+    }
+
+    /// <summary>Hides the developer section again.</summary>
+    [RelayCommand]
+    private void DisableDeveloperMode()
+    {
+        DevModeUnlocked = false;
+        _aboutTapCount = 0;
+        Preferences.Set("dev.unlocked", false);
+    }
 
     /// <summary>Hidden developer access: ten taps on the About heading.</summary>
     [RelayCommand]
