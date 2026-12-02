@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView
+    x:Class="BusPing.Components.StatusChip"
+    x:Name="Root"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <Border Padding="{StaticResource ChipPadding}"
+            StrokeThickness="0"
+            StrokeShape="RoundRectangle 999"
+            HorizontalOptions="Start"
+            BackgroundColor="{AppThemeBinding Light={StaticResource NeutralSoftLight}, Dark={StaticResource NeutralSoftDark}}">
+        <Border.Triggers>
+            <DataTrigger TargetType="Border" Binding="{Binding Tone, Source={x:Reference Root}}" Value="Success">
+                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource SuccessSoftLight}, Dark={StaticResource SuccessSoftDark}}" />
+            </DataTrigger>
+            <DataTrigger TargetType="Border" Binding="{Binding Tone, Source={x:Reference Root}}" Value="Info">
+                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource InfoSoftLight}, Dark={StaticResource InfoSoftDark}}" />
+            </DataTrigger>
+            <DataTrigger TargetType="Border" Binding="{Binding Tone, Source={x:Reference Root}}" Value="Warning">
+                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource WarningSoftLight}, Dark={StaticResource WarningSoftDark}}" />
+            </DataTrigger>
+            <DataTrigger TargetType="Border" Binding="{Binding Tone, Source={x:Reference Root}}" Value="Danger">
+                <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource DangerSoftLight}, Dark={StaticResource DangerSoftDark}}" />
+            </DataTrigger>
+        </Border.Triggers>
+
+        <Label Text="{Binding Text, Source={x:Reference Root}}"
+               FontFamily="{StaticResource FontSemibold}"
+               FontSize="{StaticResource FontXs}"
+               TextColor="{AppThemeBinding Light={StaticResource TextMutedLight}, Dark={StaticResource TextMutedDark}}">
+            <Label.Triggers>
+                <DataTrigger TargetType="Label" Binding="{Binding Tone, Source={x:Reference Root}}" Value="Success">
+                    <Setter Property="TextColor" Value="{StaticResource Success}" />
+                </DataTrigger>
+                <DataTrigger TargetType="Label" Binding="{Binding Tone, Source={x:Reference Root}}" Value="Info">
+                    <Setter Property="TextColor" Value="{StaticResource Info}" />
+                </DataTrigger>
+                <DataTrigger TargetType="Label" Binding="{Binding Tone, Source={x:Reference Root}}" Value="Warning">
+                    <Setter Property="TextColor" Value="{StaticResource Warning}" />
+                </DataTrigger>
+                <DataTrigger TargetType="Label" Binding="{Binding Tone, Source={x:Reference Root}}" Value="Danger">
+                    <Setter Property="TextColor" Value="{StaticResource Danger}" />
+                </DataTrigger>
+            </Label.Triggers>
+        </Label>
+    </Border>
+</ContentView>

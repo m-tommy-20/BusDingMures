@@ -616,6 +616,9 @@ Working and building (`net10.0-android`):
   next stop, confidence (`GTFS-confirmed` / `direction detected`), the next
   departure and the last update time; states cover outside window, waiting,
   incoming run and on trip.
+- Design foundation: tokens (`Tokens.xaml`) for spacing, radii, type scale and
+  fonts; shared styles (`ComponentStyles.xaml`) for cards, buttons, labels and
+  inputs; reusable `SectionHeader`, `StatusChip` and `LineBadge` components.
 - Watch CRUD + enable/disable + delete confirmation, JSON persistence.
 - `EtaService`: distance along remaining stop sequence, clamped effective speed,
   dwell time, blending with the operator's reported delay.

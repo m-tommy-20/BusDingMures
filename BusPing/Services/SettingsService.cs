@@ -53,6 +53,13 @@ public sealed class SettingsService : ISettingsService
 
     public void ApplyTheme() => ApplyTheme(Current.Theme);
 
+    public Task SetThemeAsync(AppThemeMode theme)
+    {
+        var updated = Current.Clone();
+        updated.Theme = theme;
+        return SaveAsync(updated);
+    }
+
     public void ApplyTheme(AppThemeMode theme)
     {
         if (Application.Current is not { } app)

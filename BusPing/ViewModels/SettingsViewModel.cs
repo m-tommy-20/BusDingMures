@@ -44,11 +44,31 @@ public sealed partial class SettingsViewModel : BaseViewModel
     [ObservableProperty]
     private int _themeIndex;
 
+    private bool _themeReady;
+
     partial void OnThemeIndexChanged(int value)
     {
+        if (value is < 0 or > 2)
+        {
+            return;
+        }
+
         // Apply immediately so the change is visible before saving.
         _settings.ApplyTheme((AppThemeMode)value);
+
+        // Persist as soon as the user picks a theme; this keeps the choice even
+        // if the app is killed before Save is pressed.
+        if (_themeReady)
+        {
+            _ = _settings.SetThemeAsync((AppThemeMode)value);
+        }
     }
+
+    /// <summary>
+    /// Called when the Settings page appears; the initial picker assignment is
+    /// not treated as a user change.
+    /// </summary>
+    public void MarkThemeReady() => _themeReady = true;
 
     [ObservableProperty]
     private int _pollSeconds;
@@ -105,8 +125,15 @@ public sealed partial class SettingsViewModel : BaseViewModel
         ? "BusPing is exempt from battery optimisation."
         : "Battery optimisation is on — background alerts may be delayed or stopped.";
 
-    partial void OnIsBatteryExemptChanged(bool value) =>
+    public string BatteryChipText => IsBatteryExempt ? "Exempt" : "Optimised";
+    public string BatteryTone => IsBatteryExempt ? "Success" : "Warning";
+
+    partial void OnIsBatteryExemptChanged(bool value)
+    {
         OnPropertyChanged(nameof(BatterySummary));
+        OnPropertyChanged(nameof(BatteryChipText));
+        OnPropertyChanged(nameof(BatteryTone));
+    }
 
     public void RefreshBatteryStatus() => IsBatteryExempt = _battery.IsExempt;
 

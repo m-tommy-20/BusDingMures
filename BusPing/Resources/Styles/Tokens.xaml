@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <!-- Spacing scale (4 pt base grid) -->
+    <x:Double x:Key="SpaceXs">4</x:Double>
+    <x:Double x:Key="SpaceSm">8</x:Double>
+    <x:Double x:Key="SpaceMd">12</x:Double>
+    <x:Double x:Key="SpaceLg">16</x:Double>
+    <x:Double x:Key="SpaceXl">24</x:Double>
+    <x:Double x:Key="Space2Xl">32</x:Double>
+
+    <!-- Corner radii -->
+    <CornerRadius x:Key="RadiusSm">8</CornerRadius>
+    <CornerRadius x:Key="RadiusMd">12</CornerRadius>
+    <CornerRadius x:Key="RadiusLg">16</CornerRadius>
+    <CornerRadius x:Key="RadiusPill">999</CornerRadius>
+
+    <!-- Type scale -->
+    <x:Double x:Key="FontXs">11</x:Double>
+    <x:Double x:Key="FontSm">13</x:Double>
+    <x:Double x:Key="FontMd">15</x:Double>
+    <x:Double x:Key="FontLg">18</x:Double>
+    <x:Double x:Key="FontXl">24</x:Double>
+    <x:Double x:Key="FontDisplay">32</x:Double>
+
+    <!-- Padding shorthands -->
+    <Thickness x:Key="PagePadding">20,16</Thickness>
+    <Thickness x:Key="CardPadding">16</Thickness>
+    <Thickness x:Key="ChipPadding">10,4</Thickness>
+
+    <!-- Motion: keep transitions short and consistent -->
+    <x:Double x:Key="DurationFast">120</x:Double>
+    <x:Double x:Key="DurationNormal">220</x:Double>
+
+    <x:String x:Key="FontRegular">OpenSansRegular</x:String>
+    <x:String x:Key="FontSemibold">OpenSansSemibold</x:String>
+</ResourceDictionary>

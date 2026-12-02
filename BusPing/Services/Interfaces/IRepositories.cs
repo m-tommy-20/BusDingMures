@@ -34,4 +34,7 @@ public interface ISettingsService
 
     /// <summary>Applies a theme without persisting it (live preview).</summary>
     void ApplyTheme(AppThemeMode theme);
+
+    /// <summary>Persists and applies a theme (used for the immediate picker).</summary>
+    Task SetThemeAsync(AppThemeMode theme);
 }

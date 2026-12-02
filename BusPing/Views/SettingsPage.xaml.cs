@@ -17,5 +17,6 @@ public partial class SettingsPage : ContentPage
         base.OnAppearing();
         // The user may have changed the system battery setting elsewhere.
         _viewModel.RefreshBatteryStatus();
+        _viewModel.MarkThemeReady();
     }
 }

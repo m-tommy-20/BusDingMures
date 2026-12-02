@@ -3,12 +3,13 @@
     x:Class="BusPing.Views.SettingsPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:components="clr-namespace:BusPing.Components"
     Title="Settings">
 
     <ScrollView>
         <VerticalStackLayout Padding="20,20" Spacing="18">
 
-            <Label Text="Appearance" FontSize="18" FontAttributes="Bold" />
+            <components:SectionHeader Title="Appearance" />
             <VerticalStackLayout Spacing="6">
                 <Label Text="Theme" FontSize="14" />
                 <Picker ItemsSource="{Binding ThemeOptions}"
@@ -66,7 +67,8 @@
 
             <BoxView HeightRequest="1" Opacity="0.15" />
 
-            <Label Text="Background reliability" FontSize="18" FontAttributes="Bold" />
+            <components:SectionHeader Title="Background reliability" />
+            <components:StatusChip Text="{Binding BatteryChipText}" Tone="{Binding BatteryTone}" />
             <Label Text="{Binding BatterySummary}" FontSize="13" Opacity="0.75" />
             <Button Text="Battery optimisation guidance"
                     Command="{Binding OpenBatteryHelpCommand}"
