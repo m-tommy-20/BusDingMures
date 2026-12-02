@@ -42,6 +42,9 @@ public sealed partial class RoutesViewModel : BaseViewModel
     [ObservableProperty]
     private string _departuresDayText = string.Empty;
 
+    [ObservableProperty]
+    private double _routesListHeight = 64;
+
     public ObservableCollection<RouteItemViewModel> Routes { get; } = [];
     public ObservableCollection<DirectionOption> Directions { get; } = [];
     public ObservableCollection<DepartureOption> Departures { get; } = [];
@@ -372,5 +375,7 @@ public sealed partial class RoutesViewModel : BaseViewModel
         {
             Routes.Add(route);
         }
+
+        RoutesListHeight = Math.Clamp(filtered.Count * 62, 62, 200);
     }
 }

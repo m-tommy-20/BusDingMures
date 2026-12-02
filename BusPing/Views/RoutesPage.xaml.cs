@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using BusPing.ViewModels;
 
 namespace BusPing.Views;
@@ -11,6 +12,7 @@ public partial class RoutesPage : ContentPage
     {
         InitializeComponent();
         BindingContext = _viewModel = viewModel;
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
         _locationsTimer = Dispatcher.CreateTimer();
         _locationsTimer.Interval = TimeSpan.FromSeconds(30);
@@ -34,5 +36,20 @@ public partial class RoutesPage : ContentPage
     {
         _locationsTimer.Stop();
         base.OnDisappearing();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(RoutesViewModel.SelectedRoute))
+        {
+            // Selecting a line should reveal the page, not keep the keyboard up.
+            RouteSearch.Unfocus();
+        }
+        else if (e.PropertyName == nameof(RoutesViewModel.SelectedDeparture) &&
+                 _viewModel.SelectedDeparture is { } departure)
+        {
+            Dispatcher.Dispatch(() =>
+                DeparturesView.ScrollTo(departure, position: ScrollToPosition.Center, animate: false));
+        }
     }
 }
