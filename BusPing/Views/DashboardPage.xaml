@@ -50,7 +50,10 @@
                         <DataTemplate>
                             <Border Style="{StaticResource Card}" Padding="14">
                                 <VerticalStackLayout Spacing="{StaticResource SpaceXs}">
-                                    <Label Text="{Binding Title}" Style="{StaticResource CardTitle}" />
+                                    <Label Text="{Binding LineTitle}" Style="{StaticResource CardTitle}" />
+                                    <Label Text="{Binding RouteTitle}"
+                                           FontFamily="{StaticResource FontSemibold}"
+                                           FontSize="{StaticResource FontSm}" />
                                     <Label Text="{Binding StatusTitle}"
                                            IsVisible="{Binding ShowStatusTitle}"
                                            FontFamily="{StaticResource FontSemibold}"

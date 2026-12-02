@@ -251,9 +251,11 @@ public sealed partial class RoutesViewModel : BaseViewModel
             var headsign = firstTrip.Headsign?.Trim() ?? string.Empty;
 
             var label = !string.IsNullOrEmpty(origin) && !string.IsNullOrEmpty(headsign)
-                ? $"{origin} → {headsign}"
+                ? string.Equals(origin, headsign, StringComparison.OrdinalIgnoreCase)
+                    ? headsign
+                    : $"{origin} → {headsign}"
                 : !string.IsNullOrEmpty(headsign)
-                    ? $"→ {headsign}"
+                    ? headsign
                     : $"Direction {group.Key}";
 
             Directions.Add(new DirectionOption(group.Key, label, firstTrip));

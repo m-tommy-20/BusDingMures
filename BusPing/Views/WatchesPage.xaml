@@ -14,7 +14,11 @@
                    FontAttributes="Bold"
                    VerticalOptions="Center" />
             <Button Grid.Column="1"
-                    Text="Add"
+                    Text="+"
+                    FontSize="22"
+                    Padding="10,0"
+                    WidthRequest="48"
+                    Style="{StaticResource PrimaryButton}"
                     Command="{Binding AddCommand}" />
         </Grid>
 
@@ -36,37 +40,30 @@
                             StrokeShape="RoundRectangle 14"
                             Stroke="{AppThemeBinding Light=#E3E3EA, Dark=#33333C}">
                         <VerticalStackLayout Spacing="6">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                <Label Grid.Column="0"
-                                       Text="{Binding Title}"
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="{Binding LineTitle}"
                                        FontSize="16"
                                        FontAttributes="Bold" />
-                                <Label Grid.Column="1"
-                                       Text="{Binding Enabled, StringFormat='Enabled: {0}'}"
-                                       FontSize="11"
-                                       Opacity="0.6"
-                                       VerticalOptions="Center" />
-                            </Grid>
+                                <Label Text="{Binding RouteTitle}"
+                                       FontSize="{StaticResource FontSm}" />
+                            </VerticalStackLayout>
 
                             <Label Text="{Binding BoardingLine}" FontSize="13" />
                             <Label Text="{Binding AlertLine}" FontSize="13" />
                             <Label Text="{Binding WindowText}" FontSize="12" Opacity="0.7" />
 
                             <HorizontalStackLayout Spacing="8" Margin="0,4,0,0">
-                                <Button Text="Edit"
-                                        FontSize="12"
-                                        Padding="10,6"
+                                <Button Text="✎"
+                                        FontSize="16"
+                                        Padding="10,4"
+                                        Style="{StaticResource SecondaryButton}"
                                         Command="{Binding Source={x:Reference Root}, Path=BindingContext.EditCommand}"
                                         CommandParameter="{Binding .}" />
-                                <Button Text="Enable / disable"
+                                <Button Text="{Binding ToggleButtonText}"
                                         FontSize="12"
                                         Padding="10,6"
+                                        Style="{StaticResource SecondaryButton}"
                                         Command="{Binding Source={x:Reference Root}, Path=BindingContext.ToggleCommand}"
-                                        CommandParameter="{Binding .}" />
-                                <Button Text="Delete"
-                                        FontSize="12"
-                                        Padding="10,6"
-                                        Command="{Binding Source={x:Reference Root}, Path=BindingContext.DeleteCommand}"
                                         CommandParameter="{Binding .}" />
                             </HorizontalStackLayout>
                         </VerticalStackLayout>

@@ -75,22 +75,31 @@ public sealed class WatchCardViewModel
         ? $"Line {Watch.RouteShortName}"
         : Watch.Name;
 
-    /// <summary>"Line 26 : Sapientia → Aleea Carpați".</summary>
-    public string Title
+    public string LineTitle => $"Line {Watch.RouteShortName}";
+
+    /// <summary>"Sapientia → Aleea Carpați".</summary>
+    public string RouteTitle
     {
         get
         {
-            var line = $"Line {Watch.RouteShortName}";
             var destination = Watch.Headsign?.Trim() ?? string.Empty;
 
             if (!string.IsNullOrEmpty(Origin) && !string.IsNullOrEmpty(destination))
             {
-                return $"{line} : {Origin} → {destination}";
+                return string.Equals(Origin, destination, StringComparison.OrdinalIgnoreCase)
+                    ? destination
+                    : $"{Origin} → {destination}";
             }
 
-            return string.IsNullOrEmpty(destination) ? line : $"{line} → {destination}";
+            return string.IsNullOrEmpty(destination) ? string.Empty : destination;
         }
     }
+
+    public string Title => string.IsNullOrEmpty(RouteTitle)
+        ? LineTitle
+        : $"{LineTitle} : {RouteTitle}";
+
+    public string ToggleButtonText => Watch.Enabled ? "Disable" : "Enable";
 
     public string RouteLine => Title;
 
@@ -156,7 +165,8 @@ public sealed class DashboardWatchCard
         Evaluation = evaluation;
 
         var card = new WatchCardViewModel(watch, originName);
-        Title = card.Title;
+        LineTitle = card.LineTitle;
+        RouteTitle = card.RouteTitle;
         WindowText = card.WindowText;
         NextDepartureText = DescribeNextDeparture(watch, now);
 
@@ -213,7 +223,8 @@ public sealed class DashboardWatchCard
     public WatchRule Watch { get; }
     public WatchEvaluation? Evaluation { get; }
 
-    public string Title { get; }
+    public string LineTitle { get; }
+    public string RouteTitle { get; }
 
     public string BoardingLine => $"Board at {Watch.BoardingStopName}";
 

@@ -165,8 +165,171 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
     [ObservableProperty]
     private bool _isEditing;
 
+    partial void OnIsEditingChanged(bool value) => OnPropertyChanged(nameof(ShowDelete));
+
     [ObservableProperty]
     private string _selectionSummary = "Pick a line, then choose your boarding stop.";
+
+    [ObservableProperty]
+    private int _currentStep;
+
+    [ObservableProperty]
+    private string _stepText = "Step 1 of 5";
+
+    [ObservableProperty]
+    private string _summaryRoute = string.Empty;
+
+    [ObservableProperty]
+    private string _summaryBoarding = string.Empty;
+
+    [ObservableProperty]
+    private string _summaryWarnings = string.Empty;
+
+    [ObservableProperty]
+    private string _summaryWhen = string.Empty;
+
+    public bool IsStep0 => CurrentStep == 0;
+    public bool IsStep1 => CurrentStep == 1;
+    public bool IsStep2 => CurrentStep == 2;
+    public bool IsStep3 => CurrentStep == 3;
+    public bool IsStep4 => CurrentStep == 4;
+    public bool ShowBack => CurrentStep > 0;
+    public bool ShowNext => CurrentStep < 4;
+    public bool ShowSave => CurrentStep == 4;
+    public bool ShowDelete => IsEditing && CurrentStep == 4;
+
+    partial void OnCurrentStepChanged(int value)
+    {
+        StepText = $"Step {value + 1} of 5";
+        OnPropertyChanged(nameof(IsStep0));
+        OnPropertyChanged(nameof(IsStep1));
+        OnPropertyChanged(nameof(IsStep2));
+        OnPropertyChanged(nameof(IsStep3));
+        OnPropertyChanged(nameof(IsStep4));
+        OnPropertyChanged(nameof(ShowBack));
+        OnPropertyChanged(nameof(ShowNext));
+        OnPropertyChanged(nameof(ShowSave));
+        OnPropertyChanged(nameof(ShowDelete));
+
+        if (value == 4)
+        {
+            BuildSummary();
+        }
+    }
+
+    [RelayCommand]
+    private void Next()
+    {
+        if (!ValidateStep(CurrentStep))
+        {
+            return;
+        }
+
+        HasError = false;
+        StatusMessage = string.Empty;
+        CurrentStep = Math.Min(4, CurrentStep + 1);
+    }
+
+    [RelayCommand]
+    private void Back()
+    {
+        HasError = false;
+        StatusMessage = string.Empty;
+        CurrentStep = Math.Max(0, CurrentStep - 1);
+    }
+
+    private bool ValidateStep(int step)
+    {
+        switch (step)
+        {
+            case 0 when SelectedRoute is null || SelectedDirection is null:
+                HasError = true;
+                StatusMessage = "Pick a line and a direction to continue.";
+                return false;
+
+            case 1 when _forwardStops.All(s => !s.IsBoarding):
+                HasError = true;
+                StatusMessage = "Select the stop where you board.";
+                return false;
+
+            case 2 when Stops.All(s => !s.IsAlert):
+                HasError = true;
+                StatusMessage = "Select at least one stop to be warned at.";
+                return false;
+
+            case 3 when SelectedDays() == WeekdayFlags.None:
+                HasError = true;
+                StatusMessage = "Select at least one day you travel.";
+                return false;
+
+            case 3 when SelectedDepartures.Count == 0:
+                HasError = true;
+                StatusMessage = "Add at least one departure time.";
+                return false;
+
+            default:
+                return true;
+        }
+    }
+
+    private void BuildSummary()
+    {
+        SummaryRoute = SelectedRoute is null || SelectedDirection is null
+            ? string.Empty
+            : $"Line {SelectedRoute.ShortName} · {SelectedDirection.Label}";
+
+        foreach (var item in _forwardStops.Where(s => s.IsBoarding))
+        {
+            SummaryBoarding = $"Board at {item.Name}";
+        }
+
+        var alerts = Stops.Where(s => s.IsAlert).OrderBy(s => s.StopTime.Sequence).ToList();
+        SummaryWarnings = alerts.Count == 0
+            ? string.Empty
+            : "Warn at " + string.Join(", ", alerts.Select(a => a.Name));
+
+        var days = SelectedDays();
+        var dayText = days == WeekdayFlags.EveryDay ? "Every day" : DescribeDays(days);
+        var departures = string.Join(", ", SelectedDepartures.Select(d => d.Label));
+        SummaryWhen = $"{dayText} · {departures}";
+    }
+
+    private static string DescribeDays(WeekdayFlags days)
+    {
+        var names = new List<string>(7);
+        if (days.HasFlag(WeekdayFlags.Monday)) names.Add("Mon");
+        if (days.HasFlag(WeekdayFlags.Tuesday)) names.Add("Tue");
+        if (days.HasFlag(WeekdayFlags.Wednesday)) names.Add("Wed");
+        if (days.HasFlag(WeekdayFlags.Thursday)) names.Add("Thu");
+        if (days.HasFlag(WeekdayFlags.Friday)) names.Add("Fri");
+        if (days.HasFlag(WeekdayFlags.Saturday)) names.Add("Sat");
+        if (days.HasFlag(WeekdayFlags.Sunday)) names.Add("Sun");
+        return string.Join(", ", names);
+    }
+
+    [RelayCommand]
+    private async Task DeleteWatchAsync()
+    {
+        if (_existing is null || Shell.Current is not { } shell)
+        {
+            return;
+        }
+
+        if (_settings.Current.ConfirmBeforeDelete &&
+            !await shell.DisplayAlertAsync(
+                "Delete watch?",
+                $"Remove \"{_existing.Name}\"? This cannot be undone.",
+                "Delete",
+                "Cancel"))
+        {
+            return;
+        }
+
+        await _repository.DeleteAsync(_existing.Id);
+        _scheduler.Cancel(_existing.Id);
+        await _scheduler.RescheduleAllAsync();
+        await shell.GoToAsync("..");
+    }
 
     [ObservableProperty]
     private DepartureOption? _selectedDepartureOption;
@@ -267,8 +430,9 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
             var origin = firstCall is null ? string.Empty : _data.FindStop(firstCall.StopId)?.Name ?? string.Empty;
             var label = string.IsNullOrWhiteSpace(firstTrip.Headsign)
                 ? $"Direction {group.Key}"
-                : string.IsNullOrEmpty(origin)
-                    ? $"→ {firstTrip.Headsign}"
+                : string.IsNullOrEmpty(origin) ||
+                  string.Equals(origin, firstTrip.Headsign, StringComparison.OrdinalIgnoreCase)
+                    ? firstTrip.Headsign
                     : $"{origin} → {firstTrip.Headsign}";
 
             Directions.Add(new DirectionOption(group.Key, label, firstTrip));
@@ -279,7 +443,10 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
             : Directions.FirstOrDefault();
     }
 
-    private readonly List<EditorStopViewModel> _forwardStops = [];
+    private readonly ObservableCollection<EditorStopViewModel> _forwardStops = [];
+
+    /// <summary>Forward stops only; the incoming run is not a boarding candidate.</summary>
+    public ObservableCollection<EditorStopViewModel> BoardingStops => _forwardStops;
 
     partial void OnSelectedDirectionChanged(DirectionOption? value)
     {
@@ -324,7 +491,9 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
                 var item = alertStop.IsIncoming
                     ? Stops.FirstOrDefault(s => s.IsIncoming && s.Stop.Id == alertStop.StopId)
                     : _forwardStops.FirstOrDefault(s =>
-                        s.Stop.Id == alertStop.StopId && s.StopTime.Sequence == alertStop.StopSequence);
+                        s.Stop.Id == alertStop.StopId &&
+                        s.StopTime.Sequence < (boarding?.StopTime.Sequence ?? int.MaxValue))
+                      ?? _forwardStops.FirstOrDefault(s => s.Stop.Id == alertStop.StopId);
 
                 if (item is not null)
                 {

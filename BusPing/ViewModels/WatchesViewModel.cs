@@ -10,18 +10,15 @@ namespace BusPing.ViewModels;
 public sealed partial class WatchesViewModel : BaseViewModel
 {
     private readonly IWatchRepository _repository;
-    private readonly ISettingsService _settings;
     private readonly IWatchScheduler _scheduler;
     private readonly IGtfsService _gtfs;
 
     public WatchesViewModel(
         IWatchRepository repository,
-        ISettingsService settings,
         IWatchScheduler scheduler,
         IGtfsService gtfs)
     {
         _repository = repository;
-        _settings = settings;
         _scheduler = scheduler;
         _gtfs = gtfs;
         Title = "Watches";
@@ -87,34 +84,6 @@ public sealed partial class WatchesViewModel : BaseViewModel
 
         card.Watch.Enabled = !card.Watch.Enabled;
         await _repository.UpsertAsync(card.Watch);
-        await _scheduler.RescheduleAllAsync();
-        await LoadAsync();
-    }
-
-    [RelayCommand]
-    private async Task DeleteAsync(WatchCardViewModel? card)
-    {
-        if (card is null)
-        {
-            return;
-        }
-
-        if (_settings.Current.ConfirmBeforeDelete && Shell.Current is { } shell)
-        {
-            var confirmed = await shell.DisplayAlertAsync(
-                "Delete watch?",
-                $"Remove \"{card.Name}\"? This cannot be undone.",
-                "Delete",
-                "Cancel");
-
-            if (!confirmed)
-            {
-                return;
-            }
-        }
-
-        await _repository.DeleteAsync(card.Watch.Id);
-        _scheduler.Cancel(card.Watch.Id);
         await _scheduler.RescheduleAllAsync();
         await LoadAsync();
     }
