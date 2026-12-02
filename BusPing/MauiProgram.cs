@@ -50,6 +50,7 @@ public static class MauiProgram
         builder.Services.AddTransient<AlertsPage>();
         builder.Services.AddTransient<SettingsPage>();
         builder.Services.AddTransient<WatchEditorPage>();
+        builder.Services.AddTransient<EditWatchPage>();
         builder.Services.AddTransient<BatteryHelpPage>();
         builder.Services.AddSingleton<AppShell>();
 

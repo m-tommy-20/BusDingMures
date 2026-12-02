@@ -41,6 +41,8 @@ public sealed partial class EditorStopViewModel : ObservableObject
 
     public string Name => Stop.Name;
     public string DisplayName => IsIncoming ? $"{Stop.Name}  (incoming)" : Stop.Name;
+
+    public bool CanBoard => !IsIncoming;
     public string Time => _time;
 
     /// <summary>Updates the displayed time to the run the user selected.</summary>
@@ -110,7 +112,7 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
         _settings = settings;
         _scheduler = scheduler;
 
-        Title = "New watch";
+        Title = "Add watch";
         _leadMinutes = settings.Current.DefaultLeadMinutes;
 
         // A brand-new watch defaults to a window around the current time, so the
@@ -196,7 +198,7 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
     public bool ShowBack => CurrentStep > 0;
     public bool ShowNext => CurrentStep < 4;
     public bool ShowSave => CurrentStep == 4;
-    public bool ShowDelete => IsEditing && CurrentStep == 4;
+    public bool ShowDelete => IsEditing;
 
     partial void OnCurrentStepChanged(int value)
     {

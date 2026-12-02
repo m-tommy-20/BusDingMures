@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage
+    x:Class="BusPing.Views.EditWatchPage"
+    x:Name="EditRoot"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    Title="{Binding Title}">
+
+    <Grid Padding="{StaticResource PagePadding}"
+          RowDefinitions="*,Auto"
+          RowSpacing="{StaticResource SpaceMd}">
+
+        <ScrollView Grid.Row="0">
+            <VerticalStackLayout Spacing="{StaticResource SpaceLg}">
+
+                <Label Text="Line and direction" Style="{StaticResource SectionTitle}" />
+                <Picker Title="Line"
+                        ItemsSource="{Binding Routes}"
+                        ItemDisplayBinding="{Binding Label}"
+                        SelectedItem="{Binding SelectedRoute}" />
+                <Picker Title="Direction"
+                        ItemsSource="{Binding Directions}"
+                        ItemDisplayBinding="{Binding Label}"
+                        SelectedItem="{Binding SelectedDirection}" />
+
+                <Label Text="Boarding and warnings" Style="{StaticResource SectionTitle}" />
+                <Label Text="Tap Board on the stop where you get on, then Warn on the stops before it where you want an alert."
+                       Style="{StaticResource Caption}" />
+
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Stops}" Spacing="0">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Padding="0,6" ColumnDefinitions="46,*,Auto,Auto"
+                                  ColumnSpacing="{StaticResource SpaceSm}">
+                                <Label Grid.Column="0" Text="{Binding Time}"
+                                       Style="{StaticResource Caption}"
+                                       VerticalOptions="Center" />
+                                <Label Grid.Column="1" Text="{Binding DisplayName}"
+                                       Style="{StaticResource Body}"
+                                       LineBreakMode="TailTruncation"
+                                       VerticalOptions="Center" />
+                                <Button Grid.Column="2"
+                                        Text="{Binding BoardingButtonText}"
+                                        FontSize="10"
+                                        Padding="8,3"
+                                        IsVisible="{Binding CanBoard}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Command="{Binding Source={x:Reference EditRoot}, Path=BindingContext.SelectBoardingCommand}"
+                                        CommandParameter="{Binding .}" />
+                                <Button Grid.Column="3"
+                                        Text="{Binding AlertButtonText}"
+                                        FontSize="10"
+                                        Padding="8,3"
+                                        IsEnabled="{Binding CanAlert}"
+                                        Style="{StaticResource SecondaryButton}"
+                                        Command="{Binding Source={x:Reference EditRoot}, Path=BindingContext.ToggleAlertCommand}"
+                                        CommandParameter="{Binding .}" />
+                            </Grid>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+                <Label Text="Days" Style="{StaticResource SectionTitle}" />
+                <FlexLayout Wrap="Wrap" JustifyContent="Start" AlignItems="Center">
+                    <HorizontalStackLayout Margin="0,0,8,0">
+                        <CheckBox IsChecked="{Binding Monday}" />
+                        <Label Text="Mon" FontSize="12" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Margin="0,0,8,0">
+                        <CheckBox IsChecked="{Binding Tuesday}" />
+                        <Label Text="Tue" FontSize="12" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Margin="0,0,8,0">
+                        <CheckBox IsChecked="{Binding Wednesday}" />
+                        <Label Text="Wed" FontSize="12" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Margin="0,0,8,0">
+                        <CheckBox IsChecked="{Binding Thursday}" />
+                        <Label Text="Thu" FontSize="12" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Margin="0,0,8,0">
+                        <CheckBox IsChecked="{Binding Friday}" />
+                        <Label Text="Fri" FontSize="12" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout Margin="0,0,8,0">
+                        <CheckBox IsChecked="{Binding Saturday}" />
+                        <Label Text="Sat" FontSize="12" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                    <HorizontalStackLayout>
+                        <CheckBox IsChecked="{Binding Sunday}" />
+                        <Label Text="Sun" FontSize="12" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </FlexLayout>
+
+                <Label Text="Departures" Style="{StaticResource SectionTitle}" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource SpaceSm}">
+                    <Picker Grid.Column="0"
+                            Title="Departure time"
+                            ItemsSource="{Binding AvailableDepartures}"
+                            ItemDisplayBinding="{Binding Label}"
+                            SelectedItem="{Binding SelectedDepartureOption}" />
+                    <Button Grid.Column="1"
+                            Text="Add"
+                            FontSize="12"
+                            Padding="12,6"
+                            Style="{StaticResource SecondaryButton}"
+                            Command="{Binding AddDepartureCommand}" />
+                </Grid>
+
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding SelectedDepartures}"
+                                     Spacing="{StaticResource SpaceXs}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource SpaceSm}">
+                                <Label Grid.Column="0" Text="{Binding Label}"
+                                       Style="{StaticResource Body}"
+                                       VerticalOptions="Center" />
+                                <Button Grid.Column="1" Text="Remove"
+                                        FontSize="10" Padding="8,2"
+                                        Style="{StaticResource GhostButton}"
+                                        HorizontalOptions="Start"
+                                        Command="{Binding Source={x:Reference EditRoot}, Path=BindingContext.RemoveDepartureCommand}"
+                                        CommandParameter="{Binding .}" />
+                            </Grid>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+
+                <Label Text="Name" Style="{StaticResource SectionTitle}" />
+                <Entry Placeholder="Watch name" Text="{Binding Name}" />
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <VerticalStackLayout Grid.Row="1" Spacing="{StaticResource SpaceSm}">
+            <Label Text="{Binding StatusMessage}"
+                   IsVisible="{Binding HasError}"
+                   TextColor="{StaticResource Danger}"
+                   Style="{StaticResource Caption}" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{StaticResource SpaceSm}">
+                <Button Grid.Column="0"
+                        Text="Save changes"
+                        Style="{StaticResource PrimaryButton}"
+                        Command="{Binding SaveCommand}" />
+                <Button Grid.Column="1"
+                        Text="Delete"
+                        Style="{StaticResource DangerButton}"
+                        Command="{Binding DeleteWatchCommand}" />
+            </Grid>
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>

@@ -95,5 +95,5 @@ public sealed partial class WatchesViewModel : BaseViewModel
     private static Task EditAsync(WatchCardViewModel? card) =>
         card is null
             ? Task.CompletedTask
-            : Shell.Current.GoToAsync($"{nameof(Views.WatchEditorPage)}?watchId={card.Watch.Id}");
+            : Shell.Current.GoToAsync($"{nameof(Views.EditWatchPage)}?watchId={card.Watch.Id}");
 }

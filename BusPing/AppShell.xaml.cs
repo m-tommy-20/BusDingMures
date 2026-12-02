@@ -18,6 +18,7 @@ public partial class AppShell : Shell
         Items.Add(tabs);
 
         Routing.RegisterRoute(nameof(WatchEditorPage), new DiRouteFactory<WatchEditorPage>(services));
+        Routing.RegisterRoute(nameof(EditWatchPage), new DiRouteFactory<EditWatchPage>(services));
         Routing.RegisterRoute(nameof(BatteryHelpPage), new DiRouteFactory<BatteryHelpPage>(services));
     }
 
