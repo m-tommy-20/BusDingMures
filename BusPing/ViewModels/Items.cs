@@ -283,27 +283,60 @@ public sealed class DashboardWatchCard
     };
 }
 
+/// <summary>A departure chip with an explicit selected flag (avoids recycled
+/// native selection visuals staying green).</summary>
+public sealed partial class RouteDepartureItem : ObservableObject
+{
+    public RouteDepartureItem(int minutes, string label, string tripId)
+    {
+        Minutes = minutes;
+        Label = label;
+        TripId = tripId;
+    }
+
+    public int Minutes { get; }
+    public string Label { get; }
+    public string TripId { get; }
+
+    [ObservableProperty]
+    private bool _isSelected;
+
+    public Color BackgroundColor => IsSelected
+        ? (Application.Current?.RequestedTheme == AppTheme.Dark
+            ? Color.FromArgb("#24301A")
+            : Color.FromArgb("#EAF6D9"))
+        : Colors.Transparent;
+
+    public Color StrokeColor => IsSelected
+        ? Color.FromArgb("#6FA82E")
+        : (Application.Current?.RequestedTheme == AppTheme.Dark
+            ? Color.FromArgb("#2A313B")
+            : Color.FromArgb("#E3E7EC"));
+
+    partial void OnIsSelectedChanged(bool value)
+    {
+        OnPropertyChanged(nameof(BackgroundColor));
+        OnPropertyChanged(nameof(StrokeColor));
+    }
+}
+
 /// <summary>Live position summary for a route's vehicles.</summary>
 public sealed class CurrentLocationItem
 {
-    public CurrentLocationItem(string vehicleId, string headsign, bool atStop, string stopName)
+    public CurrentLocationItem(string vehicleId, bool atStop, string stopName)
     {
         VehicleId = vehicleId;
-        Headsign = headsign;
         AtStop = atStop;
         StopName = stopName;
     }
 
     public string VehicleId { get; }
-    public string Headsign { get; }
     public bool AtStop { get; }
     public string StopName { get; }
 
-    public string Title => string.IsNullOrWhiteSpace(Headsign)
-        ? $"Bus {VehicleId}"
-        : $"Bus {VehicleId} → {Headsign}";
+    public string BusText => $"Bus {VehicleId}";
 
-    public string Detail => AtStop ? $"At {StopName}" : $"Heading to {StopName}";
+    public string LocationText => AtStop ? $"At {StopName}" : $"Heading to {StopName}";
 }
 
 /// <summary>Display wrapper for a fired alert in history.</summary>

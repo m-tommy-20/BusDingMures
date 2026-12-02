@@ -1,145 +1,131 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage
     x:Class="BusPing.Views.RoutesPage"
+    x:Name="RoutesRoot"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     Title="Routes">
 
-    <Grid Padding="{StaticResource PagePadding}"
-          RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,*"
-          RowSpacing="{StaticResource SpaceSm}">
+    <ScrollView>
+        <VerticalStackLayout Padding="{StaticResource PagePadding}"
+                             Spacing="{StaticResource SpaceLg}">
 
-        <SearchBar x:Name="RouteSearch"
-                   Grid.Row="0"
-                   Placeholder="Search line number or name"
-                   Text="{Binding SearchText}" />
+            <SearchBar x:Name="RouteSearch"
+                       Placeholder="Search line number or name"
+                       Text="{Binding SearchText}" />
 
-        <CollectionView Grid.Row="1"
-                        ItemsSource="{Binding Routes}"
-                        HeightRequest="{Binding RoutesListHeight}"
-                        SelectionMode="Single"
-                        SelectedItem="{Binding SelectedRoute, Mode=TwoWay}">
-            <CollectionView.ItemTemplate>
-                <DataTemplate>
-                    <Grid Padding="4,8" ColumnDefinitions="60,*" ColumnSpacing="{StaticResource SpaceSm}">
-                        <VisualStateManager.VisualStateGroups>
-                            <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal" />
-                                <VisualState x:Name="Selected">
-                                    <VisualState.Setters>
-                                        <Setter Property="BackgroundColor"
-                                                Value="{AppThemeBinding Light={StaticResource Tertiary}, Dark=#24301A}" />
-                                    </VisualState.Setters>
-                                </VisualState>
-                            </VisualStateGroup>
-                        </VisualStateManager.VisualStateGroups>
-                        <Label Grid.Column="0"
-                               Text="{Binding Title}"
-                               FontSize="{StaticResource FontLg}"
-                               FontFamily="{StaticResource FontSemibold}"
-                               VerticalOptions="Center" />
-                        <VerticalStackLayout Grid.Column="1" Spacing="1">
-                            <Label Text="{Binding Subtitle}" Style="{StaticResource Body}" />
-                            <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
-                        </VerticalStackLayout>
-                    </Grid>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
+            <CollectionView ItemsSource="{Binding Routes}"
+                            HeightRequest="{Binding RoutesListHeight}"
+                            SelectionMode="Single"
+                            SelectedItem="{Binding SelectedRoute, Mode=TwoWay}">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Padding="4,8" ColumnDefinitions="60,*" ColumnSpacing="{StaticResource SpaceSm}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal" />
+                                    <VisualState x:Name="Selected">
+                                        <VisualState.Setters>
+                                            <Setter Property="BackgroundColor"
+                                                    Value="{AppThemeBinding Light={StaticResource Tertiary}, Dark=#24301A}" />
+                                        </VisualState.Setters>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Label Grid.Column="0"
+                                   Text="{Binding Title}"
+                                   FontSize="{StaticResource FontLg}"
+                                   FontFamily="{StaticResource FontSemibold}"
+                                   VerticalOptions="Center" />
+                            <VerticalStackLayout Grid.Column="1" Spacing="1">
+                                <Label Text="{Binding Subtitle}" Style="{StaticResource Body}" />
+                                <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
 
-        <Picker Grid.Row="2"
-                Title="Direction"
-                ItemsSource="{Binding Directions}"
-                ItemDisplayBinding="{Binding Label}"
-                SelectedItem="{Binding SelectedDirection}" />
+            <Picker Title="Direction"
+                    ItemsSource="{Binding Directions}"
+                    ItemDisplayBinding="{Binding Label}"
+                    SelectedItem="{Binding SelectedDirection}" />
 
-        <Label Grid.Row="3"
-               Text="Current location"
-               Style="{StaticResource SectionTitle}" />
+            <Label Text="Current location" Style="{StaticResource SectionTitle}" />
 
-        <VerticalStackLayout Grid.Row="4" Spacing="{StaticResource SpaceSm}">
-            <Label Text="No live buses for this line right now."
+            <Label Text="No live buses for this direction right now."
                    IsVisible="{Binding HasNoLocations}"
                    Style="{StaticResource Caption}" />
-            <ScrollView MaximumHeightRequest="160" IsVisible="{Binding HasLocations}">
-                <Border Style="{StaticResource Card}" Padding="12">
-                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding CurrentLocations}"
-                                         Spacing="{StaticResource SpaceSm}">
-                        <BindableLayout.ItemTemplate>
-                            <DataTemplate>
-                                <VerticalStackLayout Spacing="1">
-                                    <Label Text="{Binding Title}"
-                                           FontFamily="{StaticResource FontSemibold}"
-                                           FontSize="{StaticResource FontSm}" />
-                                    <Label Text="{Binding Detail}" Style="{StaticResource Caption}" />
-                                </VerticalStackLayout>
-                            </DataTemplate>
-                        </BindableLayout.ItemTemplate>
-                    </VerticalStackLayout>
-                </Border>
-            </ScrollView>
-        </VerticalStackLayout>
 
-        <Grid Grid.Row="5" ColumnDefinitions="*,Auto">
-            <Label Grid.Column="0" Text="Departures" Style="{StaticResource SectionTitle}" />
-            <Label Grid.Column="1"
-                   Text="{Binding DeparturesDayText}"
-                   Style="{StaticResource Caption}"
-                   VerticalOptions="Center" />
-        </Grid>
+            <Border Style="{StaticResource Card}"
+                    Padding="12"
+                    IsVisible="{Binding HasLocations}">
+                <VerticalStackLayout BindableLayout.ItemsSource="{Binding CurrentLocations}"
+                                     Spacing="{StaticResource SpaceSm}">
+                    <BindableLayout.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="{StaticResource SpaceSm}">
+                                <Label Grid.Column="0"
+                                       Text="{Binding BusText}"
+                                       Style="{StaticResource Caption}"
+                                       VerticalOptions="Center" />
+                                <Label Grid.Column="1"
+                                       Text="{Binding LocationText}"
+                                       FontFamily="{StaticResource FontSemibold}"
+                                       FontSize="{StaticResource FontSm}" />
+                            </Grid>
+                        </DataTemplate>
+                    </BindableLayout.ItemTemplate>
+                </VerticalStackLayout>
+            </Border>
 
-        <CollectionView x:Name="DeparturesView"
-                        Grid.Row="6"
-                        ItemsSource="{Binding Departures}"
-                        SelectionMode="Single"
-                        SelectedItem="{Binding SelectedDeparture, Mode=TwoWay}"
-                        HeightRequest="46">
-            <CollectionView.ItemsLayout>
-                <LinearItemsLayout Orientation="Horizontal" ItemSpacing="8" />
-            </CollectionView.ItemsLayout>
-            <CollectionView.ItemTemplate>
-                <DataTemplate>
-                    <Border Padding="12,6"
-                            StrokeThickness="1"
-                            StrokeShape="RoundRectangle 12"
-                            Stroke="{AppThemeBinding Light={StaticResource BorderSubtleLight}, Dark={StaticResource BorderSubtleDark}}">
-                        <VisualStateManager.VisualStateGroups>
-                            <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal" />
-                                <VisualState x:Name="Selected">
-                                    <VisualState.Setters>
-                                        <Setter Property="BackgroundColor"
-                                                Value="{AppThemeBinding Light={StaticResource Tertiary}, Dark=#24301A}" />
-                                        <Setter Property="Stroke"
-                                                Value="{StaticResource AccentGreenDark}" />
-                                    </VisualState.Setters>
-                                </VisualState>
-                            </VisualStateGroup>
-                        </VisualStateManager.VisualStateGroups>
-                        <Label Text="{Binding Label}"
-                               FontFamily="{StaticResource FontSemibold}"
-                               FontSize="{StaticResource FontSm}" />
-                    </Border>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
-
-        <Label Grid.Row="7" Text="{Binding TimelineSummary}" Style="{StaticResource Caption}" />
-
-        <CollectionView Grid.Row="8" ItemsSource="{Binding Timeline}">
-            <CollectionView.EmptyView>
-                <Label Text="Choose a line and a departure to see its stops."
+            <Grid ColumnDefinitions="*,Auto">
+                <Label Grid.Column="0" Text="Departures" Style="{StaticResource SectionTitle}" />
+                <Label Grid.Column="1"
+                       Text="{Binding DeparturesDayText}"
                        Style="{StaticResource Caption}"
-                       Margin="4,12" />
-            </CollectionView.EmptyView>
-            <CollectionView.ItemTemplate>
-                <DataTemplate>
-                    <Grid Padding="4,6" ColumnDefinitions="56,*" ColumnSpacing="{StaticResource SpaceSm}">
-                        <Label Grid.Column="0" Text="{Binding Time}" Style="{StaticResource Caption}" />
-                        <Label Grid.Column="1" Text="{Binding Name}" Style="{StaticResource Body}" />
-                    </Grid>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
-    </Grid>
+                       VerticalOptions="Center" />
+            </Grid>
+
+            <CollectionView x:Name="DeparturesView"
+                            ItemsSource="{Binding Departures}"
+                            SelectionMode="None"
+                            HeightRequest="46">
+                <CollectionView.ItemsLayout>
+                    <LinearItemsLayout Orientation="Horizontal" ItemSpacing="8" />
+                </CollectionView.ItemsLayout>
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Border Padding="12,6"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 12"
+                                BackgroundColor="{Binding BackgroundColor}"
+                                Stroke="{Binding StrokeColor}">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer
+                                    Command="{Binding Source={x:Reference RoutesRoot}, Path=BindingContext.SelectDepartureCommand}"
+                                    CommandParameter="{Binding .}" />
+                            </Border.GestureRecognizers>
+                            <Label Text="{Binding Label}"
+                                   FontFamily="{StaticResource FontSemibold}"
+                                   FontSize="{StaticResource FontSm}" />
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <Label Text="{Binding TimelineSummary}" Style="{StaticResource Caption}" />
+
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Timeline}" Spacing="0">
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Padding="0,6" ColumnDefinitions="56,*" ColumnSpacing="{StaticResource SpaceSm}">
+                            <Label Grid.Column="0" Text="{Binding Time}" Style="{StaticResource Caption}" />
+                            <Label Grid.Column="1" Text="{Binding Name}" Style="{StaticResource Body}" />
+                        </Grid>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+        </VerticalStackLayout>
+    </ScrollView>
 </ContentPage>

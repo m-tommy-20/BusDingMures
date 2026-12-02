@@ -11,6 +11,7 @@ public sealed partial class RoutesViewModel : BaseViewModel
 {
     private readonly IGtfsService _gtfs;
     private readonly ILiveVehicleService _live;
+    private readonly SemaphoreSlim _locationsGate = new(1, 1);
     private GtfsData? _data;
     private List<RouteItemViewModel> _allRoutes = [];
     private string _originName = string.Empty;
@@ -34,7 +35,7 @@ public sealed partial class RoutesViewModel : BaseViewModel
     private DirectionOption? _selectedDirection;
 
     [ObservableProperty]
-    private DepartureOption? _selectedDeparture;
+    private RouteDepartureItem? _selectedDeparture;
 
     [ObservableProperty]
     private string _timelineSummary = "Choose a line to see its stops";
@@ -47,7 +48,7 @@ public sealed partial class RoutesViewModel : BaseViewModel
 
     public ObservableCollection<RouteItemViewModel> Routes { get; } = [];
     public ObservableCollection<DirectionOption> Directions { get; } = [];
-    public ObservableCollection<DepartureOption> Departures { get; } = [];
+    public ObservableCollection<RouteDepartureItem> Departures { get; } = [];
     public ObservableCollection<TimelineStopViewModel> Timeline { get; } = [];
     public ObservableCollection<CurrentLocationItem> CurrentLocations { get; } = [];
 
@@ -111,7 +112,11 @@ public sealed partial class RoutesViewModel : BaseViewModel
     [RelayCommand]
     private async Task RefreshLocationsAsync()
     {
-        CurrentLocations.Clear();
+        // Avoid two refreshes racing and duplicating the same buses.
+        await _locationsGate.WaitAsync();
+        try
+        {
+            CurrentLocations.Clear();
 
         if (_data is null || SelectedRoute is null)
         {
@@ -134,6 +139,22 @@ public sealed partial class RoutesViewModel : BaseViewModel
             {
                 var trip = vehicle.TripId is { } tripId ? _data.FindTrip(tripId) : null;
                 trip ??= TripMatcher.Match(_data, vehicle, SelectedRoute.Route.Id, today)?.Trip;
+
+                // The selector above decides the direction shown here.
+                if (SelectedDirection is { } direction &&
+                    !string.IsNullOrEmpty(trip?.DirectionId) &&
+                    trip.DirectionId != direction.DirectionId)
+                {
+                    continue;
+                }
+
+                if (SelectedDirection is { } selected &&
+                    trip is null &&
+                    !string.IsNullOrEmpty(vehicle.DirectionId) &&
+                    vehicle.DirectionId != selected.DirectionId)
+                {
+                    continue;
+                }
 
                 var stopName = vehicle.Schedule?.StopName;
                 var atStop = false;
@@ -187,7 +208,6 @@ public sealed partial class RoutesViewModel : BaseViewModel
                 {
                     CurrentLocations.Add(new CurrentLocationItem(
                         vehicle.VehicleId,
-                        trip?.Headsign ?? vehicle.Headsign ?? string.Empty,
                         atStop,
                         stopName));
                 }
@@ -198,10 +218,12 @@ public sealed partial class RoutesViewModel : BaseViewModel
             StatusMessage = ex.Message;
             HasError = true;
         }
+        }
         finally
         {
             OnPropertyChanged(nameof(HasLocations));
             OnPropertyChanged(nameof(HasNoLocations));
+            _locationsGate.Release();
         }
     }
 
@@ -238,15 +260,32 @@ public sealed partial class RoutesViewModel : BaseViewModel
         }
 
         SelectedDirection = Directions.FirstOrDefault();
-        _ = RefreshLocationsAsync();
+    }
+
+    [RelayCommand]
+    private void SelectDeparture(RouteDepartureItem? departure)
+    {
+        if (departure is not null)
+        {
+            SelectedDeparture = departure;
+        }
     }
 
     partial void OnSelectedDirectionChanged(DirectionOption? value)
     {
         BuildDepartures(value);
+        _ = RefreshLocationsAsync();
     }
 
-    partial void OnSelectedDepartureChanged(DepartureOption? value) => BuildTimeline(value);
+    partial void OnSelectedDepartureChanged(RouteDepartureItem? value)
+    {
+        foreach (var departure in Departures)
+        {
+            departure.IsSelected = departure == value;
+        }
+
+        BuildTimeline(value);
+    }
 
     private void BuildDepartures(DirectionOption? direction)
     {
@@ -278,7 +317,7 @@ public sealed partial class RoutesViewModel : BaseViewModel
                 continue;
             }
 
-            var byTime = new SortedDictionary<int, DepartureOption>();
+            var byTime = new SortedDictionary<int, RouteDepartureItem>();
 
             foreach (var trip in trips)
             {
@@ -289,7 +328,7 @@ public sealed partial class RoutesViewModel : BaseViewModel
                 }
 
                 var minutes = first.DepartureSeconds / 60 % (24 * 60);
-                byTime.TryAdd(minutes, new DepartureOption(
+                byTime.TryAdd(minutes, new RouteDepartureItem(
                     minutes, $"{minutes / 60:00}:{minutes % 60:00}", trip.Id));
             }
 
@@ -332,7 +371,7 @@ public sealed partial class RoutesViewModel : BaseViewModel
         TimelineSummary = "No scheduled departures";
     }
 
-    private void BuildTimeline(DepartureOption? departure)
+    private void BuildTimeline(RouteDepartureItem? departure)
     {
         Timeline.Clear();
 
