@@ -15,6 +15,7 @@ public sealed class SettingsService : ISettingsService
     private const string SoundKey = "settings.sound";
     private const string ConfirmDeleteKey = "settings.confirmDelete";
     private const string LanguageKey = "settings.language";
+    private const string DeveloperKey = "dev.unlocked";
 
     public SettingsService()
     {
@@ -26,6 +27,7 @@ public sealed class SettingsService : ISettingsService
             SoundEnabled = Preferences.Get(SoundKey, true),
             ConfirmBeforeDelete = Preferences.Get(ConfirmDeleteKey, true),
             Language = Preferences.Get(LanguageKey, "en"),
+            DeveloperModeUnlocked = Preferences.Get(DeveloperKey, false),
         };
     }
 
@@ -44,6 +46,7 @@ public sealed class SettingsService : ISettingsService
         Preferences.Set(SoundKey, settings.SoundEnabled);
         Preferences.Set(ConfirmDeleteKey, settings.ConfirmBeforeDelete);
         Preferences.Set(LanguageKey, settings.Language);
+        Preferences.Set(DeveloperKey, settings.DeveloperModeUnlocked);
 
         Current = settings.Clone();
         ApplyTheme();
@@ -66,7 +69,7 @@ public sealed class SettingsService : ISettingsService
             var prefs = context.GetSharedPreferences(
                 $"{context.PackageName}_preferences",
                 global::Android.Content.FileCreationMode.Private);
-            prefs.Edit()?.Commit();
+            prefs?.Edit()?.Commit();
         }
         catch
         {

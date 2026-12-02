@@ -620,7 +620,9 @@ Working and building (`net10.0-android`):
   minute.
 - Background watching lives in Settings; the foreground notification is
   static (Android requires it for a foreground service) and no longer updates
-  on every poll. The developer section can hide itself again.
+  on every poll. The developer section can hide itself again, gates the
+  watcher tuning/data tools, and unlocking shows a tap countdown plus a
+  confirmation dialog.
 - Design foundation: tokens (`Tokens.xaml`) for spacing, radii, type scale and
   fonts; shared styles (`ComponentStyles.xaml`) for cards, buttons, labels and
   inputs; reusable `SectionHeader`, `StatusChip` and `LineBadge` components.

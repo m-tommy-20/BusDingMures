@@ -31,14 +31,13 @@ public sealed partial class SettingsViewModel : BaseViewModel
         _host = host;
         _isWatching = host.IsRunning;
         _isBatteryExempt = battery.IsExempt;
-        _devModeUnlocked = Preferences.Get("dev.unlocked", false);
+        _devModeUnlocked = settings.Current.DeveloperModeUnlocked;
 
         var current = settings.Current;
         _themeIndex = (int)current.Theme;
         _pollSeconds = current.PollSeconds;
         _defaultLeadMinutes = current.DefaultLeadMinutes;
         _soundEnabled = current.SoundEnabled;
-        _confirmBeforeDelete = current.ConfirmBeforeDelete;
     }
 
     public string Title => "Settings";
@@ -84,9 +83,6 @@ public sealed partial class SettingsViewModel : BaseViewModel
     private bool _soundEnabled;
 
     [ObservableProperty]
-    private bool _confirmBeforeDelete;
-
-    [ObservableProperty]
     private string _scheduleStatus = string.Empty;
 
     [ObservableProperty]
@@ -98,7 +94,14 @@ public sealed partial class SettingsViewModel : BaseViewModel
     [ObservableProperty]
     private bool _isWatching;
 
+    [ObservableProperty]
+    private string _devTapHint = string.Empty;
+
+    [ObservableProperty]
+    private bool _showDevHint;
+
     private int _aboutTapCount;
+    private int _hintVersion;
 
     public bool IsNotWatching => !IsWatching;
 
@@ -109,17 +112,12 @@ public sealed partial class SettingsViewModel : BaseViewModel
         ? "Watching in the background. Alerts arrive even when the app is closed."
         : "Watching is off. Normally your saved alarms start it automatically; you can start it here for testing.";
 
-    public string DevWatchingText => IsWatching
-        ? "Watcher: running (foreground service active)."
-        : "Watcher: off — start it in Background watching.";
-
     partial void OnIsWatchingChanged(bool value)
     {
         OnPropertyChanged(nameof(IsNotWatching));
         OnPropertyChanged(nameof(WatchingChipText));
         OnPropertyChanged(nameof(WatchingTone));
         OnPropertyChanged(nameof(WatchingSummary));
-        OnPropertyChanged(nameof(DevWatchingText));
     }
 
     public void RefreshWatchingStatus() => IsWatching = _host.IsRunning;
@@ -154,16 +152,17 @@ public sealed partial class SettingsViewModel : BaseViewModel
 
     /// <summary>Hides the developer section again.</summary>
     [RelayCommand]
-    private void DisableDeveloperMode()
+    private async Task DisableDeveloperModeAsync()
     {
         DevModeUnlocked = false;
         _aboutTapCount = 0;
-        Preferences.Set("dev.unlocked", false);
+        ShowDevHint = false;
+        await PersistDeveloperModeAsync(false);
     }
 
     /// <summary>Hidden developer access: ten taps on the About heading.</summary>
     [RelayCommand]
-    private void AboutTapped()
+    private async Task AboutTappedAsync()
     {
         if (DevModeUnlocked)
         {
@@ -171,15 +170,53 @@ public sealed partial class SettingsViewModel : BaseViewModel
         }
 
         _aboutTapCount++;
+
         if (_aboutTapCount < 10)
         {
+            if (_aboutTapCount >= 4)
+            {
+                ShowCountdownHint(10 - _aboutTapCount);
+            }
+
             return;
         }
 
         DevModeUnlocked = true;
-        Preferences.Set("dev.unlocked", true);
-        StatusMessage = "Developer options unlocked";
-        HasError = false;
+        ShowDevHint = false;
+        _aboutTapCount = 0;
+        await PersistDeveloperModeAsync(true);
+
+        if (Shell.Current is { } shell)
+        {
+            await shell.DisplayAlertAsync("Developer mode", "You unlocked Developer mode.", "OK");
+        }
+    }
+
+    private void ShowCountdownHint(int remaining)
+    {
+        DevTapHint = $"{remaining} more tap{(remaining == 1 ? string.Empty : "s")} until Developer mode";
+        ShowDevHint = true;
+
+        var version = ++_hintVersion;
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(4));
+            if (version == _hintVersion)
+            {
+                await MainThread.InvokeOnMainThreadAsync(() =>
+                {
+                    ShowDevHint = false;
+                    _aboutTapCount = 0;
+                });
+            }
+        });
+    }
+
+    private Task PersistDeveloperModeAsync(bool unlocked)
+    {
+        var updated = _settings.Current.Clone();
+        updated.DeveloperModeUnlocked = unlocked;
+        return _settings.SaveAsync(updated);
     }
 
     [RelayCommand]
@@ -220,7 +257,8 @@ public sealed partial class SettingsViewModel : BaseViewModel
             updated.PollSeconds = PollSeconds;
             updated.DefaultLeadMinutes = DefaultLeadMinutes;
             updated.SoundEnabled = SoundEnabled;
-            updated.ConfirmBeforeDelete = ConfirmBeforeDelete;
+            updated.ConfirmBeforeDelete = true;
+            updated.DeveloperModeUnlocked = DevModeUnlocked;
 
             await _settings.SaveAsync(updated);
             StatusMessage = "Settings saved";

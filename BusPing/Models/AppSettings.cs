@@ -23,5 +23,8 @@ public sealed class AppSettings
 
     public string Language { get; set; } = "en";
 
+    /// <summary>Developer section in Settings; unlocked by tapping About 10×.</summary>
+    public bool DeveloperModeUnlocked { get; set; }
+
     public AppSettings Clone() => (AppSettings)MemberwiseClone();
 }

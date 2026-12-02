@@ -52,6 +52,7 @@
                                 <VerticalStackLayout Spacing="{StaticResource SpaceXs}">
                                     <Label Text="{Binding Title}" Style="{StaticResource CardTitle}" />
                                     <Label Text="{Binding StatusTitle}"
+                                           IsVisible="{Binding ShowStatusTitle}"
                                            FontFamily="{StaticResource FontSemibold}"
                                            FontSize="{StaticResource FontSm}"
                                            TextColor="{Binding StatusColor}" />
@@ -62,6 +63,7 @@
                                            Style="{StaticResource Caption}"
                                            FontSize="{StaticResource FontXs}" />
                                     <Label Text="{Binding LastSeenText}"
+                                           IsVisible="{Binding ShowLastSeen}"
                                            Style="{StaticResource Caption}"
                                            FontSize="{StaticResource FontXs}"
                                            Opacity="0.6" />

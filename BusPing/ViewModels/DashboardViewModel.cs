@@ -17,6 +17,7 @@ public sealed partial class DashboardViewModel : BaseViewModel
     private readonly IWatchScheduler _scheduler;
     private readonly IBatteryOptimizationService _battery;
     private readonly IAlertEngine _engine;
+    private readonly ISettingsService _settings;
     private List<WatchRule> _rules = [];
 
     public DashboardViewModel(
@@ -27,7 +28,8 @@ public sealed partial class DashboardViewModel : BaseViewModel
         IWatchScheduleSynchronizer scheduleSync,
         IWatchScheduler scheduler,
         IBatteryOptimizationService battery,
-        IAlertEngine engine)
+        IAlertEngine engine,
+        ISettingsService settings)
     {
         _gtfs = gtfs;
         _live = live;
@@ -37,10 +39,15 @@ public sealed partial class DashboardViewModel : BaseViewModel
         _scheduler = scheduler;
         _battery = battery;
         _engine = engine;
+        _settings = settings;
         Title = "Dashboard";
         _isWatching = host.IsRunning;
         _engine.EvaluationsUpdated += OnEvaluationsUpdated;
+        _settings.Changed += OnSettingsChanged;
     }
+
+    private void OnSettingsChanged(object? sender, EventArgs e) =>
+        MainThread.BeginInvokeOnMainThread(RebuildCards);
 
     public string Title { get; }
 
@@ -108,7 +115,8 @@ public sealed partial class DashboardViewModel : BaseViewModel
                 OriginFor(rule),
                 _engine.Evaluations.GetValueOrDefault(rule.Id),
                 running,
-                now));
+                now,
+                _settings.Current.DeveloperModeUnlocked));
         }
     }
 

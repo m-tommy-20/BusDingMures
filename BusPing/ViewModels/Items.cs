@@ -142,7 +142,12 @@ public sealed class WatchCardViewModel
 public sealed class DashboardWatchCard
 {
     public DashboardWatchCard(
-        WatchRule watch, string? originName, WatchEvaluation? evaluation, bool serviceRunning, DateTimeOffset now)
+        WatchRule watch,
+        string? originName,
+        WatchEvaluation? evaluation,
+        bool serviceRunning,
+        DateTimeOffset now,
+        bool showTechnical)
     {
         Watch = watch;
         Evaluation = evaluation;
@@ -168,8 +173,10 @@ public sealed class DashboardWatchCard
         {
             case WatchEvaluationState.OnTrip:
                 StatusTitle = $"{evaluation!.VehicleId} · {evaluation.StopsAway} stop(s) away";
-                StatusDetail = $"{evaluation.EtaMinutes:0} min to {watch.BoardingStopName} · " +
-                               (evaluation.IsExactTrip ? "GTFS-confirmed" : "direction detected");
+                var match = showTechnical
+                    ? (evaluation.IsExactTrip ? " · GTFS-confirmed" : " · direction detected")
+                    : string.Empty;
+                StatusDetail = $"{evaluation.EtaMinutes:0} min to {watch.BoardingStopName}{match}";
                 StatusColor = Color.FromArgb("#16A34A");
                 break;
 
@@ -218,9 +225,13 @@ public sealed class DashboardWatchCard
     public string StatusDetail { get; }
     public Color StatusColor { get; }
 
+    public bool ShowStatusTitle => !string.IsNullOrWhiteSpace(StatusTitle);
+
     public string LastSeenText => Evaluation is null
         ? string.Empty
         : $"updated {Evaluation.UpdatedAt.ToLocalTime():HH:mm:ss}";
+
+    public bool ShowLastSeen => !string.IsNullOrWhiteSpace(LastSeenText);
 
     private static string DescribeNextDeparture(WatchRule watch, DateTimeOffset now)
     {
