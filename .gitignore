@@ -21,3 +21,6 @@ Thumbs.db
 appsettings.local.json
 *.local.json
 .env
+
+# Assignment brief kept locally only
+NET_Projektfeladat_Egyeni_alkalmazasfejlesztes.pdf
