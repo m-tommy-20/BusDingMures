@@ -27,6 +27,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<ISettingsService, SettingsService>();
         builder.Services.AddSingleton<IEtaService, EtaService>();
         builder.Services.AddSingleton<IWatchScheduleSynchronizer, WatchScheduleSynchronizer>();
+        builder.Services.AddSingleton<IGtfsRefreshScheduler, GtfsRefreshScheduler>();
         builder.Services.AddSingleton<IWatchScheduler, BusPing.Services.Android.AndroidWatchScheduler>();
         builder.Services.AddSingleton<IBatteryOptimizationService, BusPing.Services.Android.AndroidBatteryOptimizationService>();
         builder.Services.AddSingleton<IAlertEngine, AlertEngine>();

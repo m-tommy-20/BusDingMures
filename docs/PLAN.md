@@ -612,6 +612,9 @@ Working and building (`net10.0-android`):
 - Battery-optimisation guidance: detects whether BusPing is exempt, requests
   the system exemption, explains the OEM-specific steps (Xiaomi, Samsung,
   Huawei, OnePlus) and warns on the dashboard when optimisation is on.
+- GTFS refresh: cached feed is re-downloaded at most once a day in the
+  background at app start, then saved watch departures are re-aligned; the
+  Settings button still forces an immediate update.
 - Dashboard live cards: each watch shows the matched vehicle, stops away, ETA,
   next stop, confidence (`GTFS-confirmed` / `direction detected`), the next
   departure and the last update time; states cover outside window, waiting,

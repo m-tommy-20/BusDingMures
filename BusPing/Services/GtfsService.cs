@@ -11,6 +11,8 @@ namespace BusPing.Services;
 /// </summary>
 public sealed class GtfsService : IGtfsService
 {
+    public const string LastDownloadKey = "gtfs.lastDownloadUtc";
+
     private const string FeedUrl = "https://live.transportlocal.ro/gtfs.zip";
     private static readonly TimeSpan RefreshAfter = TimeSpan.FromDays(7);
 
@@ -125,6 +127,7 @@ public sealed class GtfsService : IGtfsService
 
         File.Move(tempZip, stamp, overwrite: true);
         File.SetLastWriteTimeUtc(stamp, DateTime.UtcNow);
+        Preferences.Set(LastDownloadKey, DateTimeOffset.UtcNow.ToUnixTimeSeconds());
         return directory;
     }
 }

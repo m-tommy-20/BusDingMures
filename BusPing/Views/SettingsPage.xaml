@@ -102,7 +102,7 @@
                        Style="{StaticResource Caption}" />
 
                 <components:SectionHeader Title="Data" />
-                <Label Text="BusPing reads the public GTFS feed and live vehicle positions published by the Târgu Mureș local transport operator."
+                <Label Text="BusPing reads the public GTFS feed and live vehicle positions published by the Târgu Mureș local transport operator. The timetable is also checked automatically once a day at startup."
                        Style="{StaticResource Caption}" />
                 <Button Text="Refresh schedule now"
                         Style="{StaticResource SecondaryButton}"

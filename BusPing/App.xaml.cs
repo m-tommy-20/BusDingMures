@@ -21,6 +21,10 @@ public partial class App : Application
         };
     }
 
-    protected override Window CreateWindow(IActivationState? activationState) =>
-        new(_services.GetRequiredService<AppShell>());
+    protected override Window CreateWindow(IActivationState? activationState)
+    {
+        // Check the timetable at most once a day, without delaying startup.
+        _ = _services.GetRequiredService<IGtfsRefreshScheduler>().EnsureDailyRefreshAsync();
+        return new(_services.GetRequiredService<AppShell>());
+    }
 }

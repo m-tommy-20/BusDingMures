@@ -31,6 +31,9 @@ close to yours.
 | Static schedule (GTFS zip) | `https://live.transportlocal.ro/gtfs.zip` |
 | Live vehicles (JSON, polled) | `https://live.transportlocal.ro/journeys.json` |
 
+The GTFS feed is cached and checked automatically once a day at app start
+(in the background); Settings → Refresh schedule forces an immediate update.
+
 The live feed has no per-stop ETA beyond the *next* stop, so BusPing computes the
 rest itself from the vehicle position, the GTFS stop sequence and the reported
 delay. Live data is cached locally, so a short network outage shows the last
