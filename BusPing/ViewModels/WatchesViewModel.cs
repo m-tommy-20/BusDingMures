@@ -43,7 +43,8 @@ public sealed partial class WatchesViewModel : BaseViewModel
             var data = await _gtfs.LoadAsync();
 
             Watches.Clear();
-            foreach (var rule in rules.OrderBy(r => r.RouteShortName).ThenBy(r => r.WindowStartMinutes))
+            foreach (var rule in rules.OrderBy(r => r.RouteShortName, RouteNumberComparer.Instance)
+                         .ThenBy(r => r.WindowStartMinutes))
             {
                 Watches.Add(new WatchCardViewModel(rule, OriginFor(rule, data)));
             }

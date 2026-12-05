@@ -117,7 +117,7 @@ public sealed partial class RoutesViewModel : BaseViewModel
                         .Select(st => st.StopId)
                         .Distinct()
                         .Count()))
-                .OrderBy(r => r.Route.ShortName, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(r => r.Route.ShortName, RouteNumberComparer.Instance)
                 .ToList();
 
             ApplyFilter();

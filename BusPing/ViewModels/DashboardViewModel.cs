@@ -109,7 +109,7 @@ public sealed partial class DashboardViewModel : BaseViewModel
         foreach (var rule in _rules
                      .Where(r => r.Enabled)
                      .OrderBy(r => NextDepartureAt(r, now) ?? DateTimeOffset.MaxValue)
-                     .ThenBy(r => r.RouteShortName))
+                     .ThenBy(r => r.RouteShortName, RouteNumberComparer.Instance))
         {
             Watches.Add(new DashboardWatchCard(
                 rule,

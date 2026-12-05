@@ -371,7 +371,7 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
             _data = await _gtfs.LoadAsync();
 
             foreach (var route in _data.Routes.Values
-                         .OrderBy(r => r.ShortName, StringComparer.OrdinalIgnoreCase))
+                         .OrderBy(r => r.ShortName, RouteNumberComparer.Instance))
             {
                 Routes.Add(new RouteOption(
                     route.Id,
