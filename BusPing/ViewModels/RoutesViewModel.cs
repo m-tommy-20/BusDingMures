@@ -48,14 +48,22 @@ public sealed partial class RoutesViewModel : BaseViewModel
     [ObservableProperty]
     private double _routesListHeight = 64;
 
+    [ObservableProperty]
+    private IReadOnlyList<CurrentLocationItem> _currentLocations = [];
+
     public ObservableCollection<RouteItemViewModel> Routes { get; } = [];
     public ObservableCollection<DirectionOption> Directions { get; } = [];
     public ObservableCollection<RouteDepartureItem> Departures { get; } = [];
     public ObservableCollection<TimelineStopViewModel> Timeline { get; } = [];
-    public ObservableCollection<CurrentLocationItem> CurrentLocations { get; } = [];
 
     public bool HasLocations => CurrentLocations.Count > 0;
     public bool HasNoLocations => !HasLocations;
+
+    partial void OnCurrentLocationsChanged(IReadOnlyList<CurrentLocationItem> value)
+    {
+        OnPropertyChanged(nameof(HasLocations));
+        OnPropertyChanged(nameof(HasNoLocations));
+    }
 
     public async Task InitializeAsync()
     {
@@ -106,7 +114,7 @@ public sealed partial class RoutesViewModel : BaseViewModel
         Directions.Clear();
         Departures.Clear();
         Timeline.Clear();
-        CurrentLocations.Clear();
+        CurrentLocations = [];
         TimelineSummary = "Choose a line to see its stops";
         DeparturesDayText = string.Empty;
         await InitializeAsync();
@@ -118,17 +126,19 @@ public sealed partial class RoutesViewModel : BaseViewModel
         await _locationsGate.WaitAsync();
         try
         {
-            CurrentLocations.Clear();
-
             if (_data is null || SelectedRoute is null)
             {
-                NotifyLocations();
+                await MainThread.InvokeOnMainThreadAsync(() => CurrentLocations = []);
                 return;
             }
 
             var vehicles = await _live.GetVehiclesAsync();
             var today = DateOnly.FromDateTime(DateTime.Now);
             var now = DateTimeOffset.Now;
+
+            // Build the new list first; the visible list is only replaced once
+            // it is complete, so it never blanks out during a refresh.
+            var items = new List<CurrentLocationItem>();
 
             foreach (var vehicle in vehicles.Where(v =>
                          RouteMatcher.Matches(
@@ -199,7 +209,7 @@ public sealed partial class RoutesViewModel : BaseViewModel
 
                 if (!string.IsNullOrEmpty(stopName))
                 {
-                    CurrentLocations.Add(new CurrentLocationItem(
+                    items.Add(new CurrentLocationItem(
                         vehicle.VehicleId,
                         atStop,
                         stopName));
@@ -211,6 +221,8 @@ public sealed partial class RoutesViewModel : BaseViewModel
             {
                 _tracks.Remove(stale);
             }
+
+            await MainThread.InvokeOnMainThreadAsync(() => CurrentLocations = items);
         }
         catch (Exception ex)
         {
@@ -219,15 +231,8 @@ public sealed partial class RoutesViewModel : BaseViewModel
         }
         finally
         {
-            NotifyLocations();
             _locationsGate.Release();
         }
-    }
-
-    private void NotifyLocations()
-    {
-        OnPropertyChanged(nameof(HasLocations));
-        OnPropertyChanged(nameof(HasNoLocations));
     }
 
     /// <summary>
