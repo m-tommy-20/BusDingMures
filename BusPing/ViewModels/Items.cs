@@ -23,16 +23,22 @@ public sealed record DirectionOption(string DirectionId, string Label, Trip Firs
 /// <summary>Display wrapper for a route in the routes list.</summary>
 public sealed class RouteItemViewModel
 {
-    public RouteItemViewModel(Route route, int tripCount, int stopCount)
+    public RouteItemViewModel(
+        Route route, int tripCount, int stopCount, IReadOnlyList<string> stopNames)
     {
         Route = route;
         TripCount = tripCount;
         StopCount = stopCount;
+        StopNames = stopNames;
     }
 
     public Route Route { get; }
     public int TripCount { get; }
     public int StopCount { get; }
+    public IReadOnlyList<string> StopNames { get; }
+
+    public bool MatchesStop(string query) =>
+        StopNames.Any(name => name.Contains(query, StringComparison.OrdinalIgnoreCase));
 
     public string Title => Route.ShortName;
     public string Subtitle => string.IsNullOrWhiteSpace(Route.LongName)

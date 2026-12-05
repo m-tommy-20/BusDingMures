@@ -107,6 +107,25 @@ public sealed partial class RoutesViewModel : BaseViewModel
         try
         {
             _data = await _gtfs.LoadAsync();
+
+            var stopNamesByRoute = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            foreach (var trip in _data.Trips.Values)
+            {
+                if (!stopNamesByRoute.TryGetValue(trip.RouteId, out var names))
+                {
+                    names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    stopNamesByRoute[trip.RouteId] = names;
+                }
+
+                foreach (var stopTime in _data.StopTimes(trip.Id))
+                {
+                    if (_data.FindStop(stopTime.StopId) is { } stop)
+                    {
+                        names.Add(stop.Name);
+                    }
+                }
+            }
+
             _allRoutes = _data.Routes.Values
                 .Select(route => new RouteItemViewModel(
                     route,
@@ -116,7 +135,8 @@ public sealed partial class RoutesViewModel : BaseViewModel
                         .SelectMany(t => _data.StopTimes(t.Id))
                         .Select(st => st.StopId)
                         .Distinct()
-                        .Count()))
+                        .Count(),
+                    stopNamesByRoute.GetValueOrDefault(route.Id)?.ToList() ?? []))
                 .OrderBy(r => r.Route.ShortName, RouteNumberComparer.Instance)
                 .ToList();
 
@@ -651,7 +671,8 @@ public sealed partial class RoutesViewModel : BaseViewModel
             ? _allRoutes
             : _allRoutes
                 .Where(r => r.Route.ShortName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                            r.Route.LongName.Contains(query, StringComparison.OrdinalIgnoreCase))
+                            r.Route.LongName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
+                            r.MatchesStop(query))
                 .ToList();
 
         Routes.Clear();
