@@ -666,13 +666,11 @@ public sealed partial class RoutesViewModel : BaseViewModel
 
     private void ApplyFilter()
     {
-        var query = SearchText.Trim();
+        var query = BusPing.Services.SearchText.Fold(SearchText.Trim());
         var filtered = string.IsNullOrEmpty(query)
             ? _allRoutes
             : _allRoutes
-                .Where(r => r.Route.ShortName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                            r.Route.LongName.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                            r.MatchesStop(query))
+                .Where(r => r.Matches(query))
                 .ToList();
 
         Routes.Clear();

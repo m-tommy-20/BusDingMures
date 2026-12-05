@@ -37,8 +37,19 @@ public sealed class RouteItemViewModel
     public int StopCount { get; }
     public IReadOnlyList<string> StopNames { get; }
 
-    public bool MatchesStop(string query) =>
-        StopNames.Any(name => name.Contains(query, StringComparison.OrdinalIgnoreCase));
+    private string SearchName =>
+        _searchName ??= SearchText.Fold($"{Route.ShortName} {Route.LongName}");
+
+    private List<string>? _foldedStops;
+    private string? _searchName;
+
+    private IReadOnlyList<string> FoldedStops =>
+        _foldedStops ??= StopNames.Select(SearchText.Fold).Where(s => s.Length > 0).ToList();
+
+    /// <summary>Query must already be folded with <see cref="SearchText.Fold"/>.</summary>
+    public bool Matches(string foldedQuery) =>
+        SearchName.Contains(foldedQuery, StringComparison.Ordinal) ||
+        FoldedStops.Any(name => name.Contains(foldedQuery, StringComparison.Ordinal));
 
     public string Title => Route.ShortName;
     public string Subtitle => string.IsNullOrWhiteSpace(Route.LongName)
