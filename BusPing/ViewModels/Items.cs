@@ -101,6 +101,29 @@ public sealed class WatchCardViewModel
 
     public string ToggleButtonText => Watch.Enabled ? "Disable" : "Enable";
 
+    public string DisplayName => Watch.Name;
+
+    public bool HasCustomName
+    {
+        get
+        {
+            if (Watch.NameIsCustom)
+            {
+                return !string.IsNullOrWhiteSpace(Watch.Name);
+            }
+
+            if (string.IsNullOrWhiteSpace(Watch.Name))
+            {
+                return false;
+            }
+
+            var auto = $"Line {Watch.RouteShortName} → {Watch.Headsign}".Trim();
+            var autoShort = $"Line {Watch.RouteShortName}";
+            return !string.Equals(Watch.Name, auto, StringComparison.OrdinalIgnoreCase) &&
+                   !string.Equals(Watch.Name, autoShort, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     public string RouteLine => Title;
 
     public string BoardingLine => $"Board at {Watch.BoardingStopName}";
@@ -167,6 +190,8 @@ public sealed class DashboardWatchCard
         var card = new WatchCardViewModel(watch, originName);
         LineTitle = card.LineTitle;
         RouteTitle = card.RouteTitle;
+        DisplayName = card.DisplayName;
+        HasCustomName = card.HasCustomName;
         WindowText = card.WindowText;
         NextDepartureText = DescribeNextDeparture(watch, now);
 
@@ -225,6 +250,8 @@ public sealed class DashboardWatchCard
 
     public string LineTitle { get; }
     public string RouteTitle { get; }
+    public string DisplayName { get; }
+    public bool HasCustomName { get; }
 
     public string BoardingLine => $"Board at {Watch.BoardingStopName}";
 

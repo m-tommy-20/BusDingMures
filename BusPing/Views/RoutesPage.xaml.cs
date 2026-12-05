@@ -15,7 +15,7 @@ public partial class RoutesPage : ContentPage
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
         _locationsTimer = Dispatcher.CreateTimer();
-        _locationsTimer.Interval = TimeSpan.FromSeconds(30);
+        _locationsTimer.Interval = TimeSpan.FromSeconds(10);
         _locationsTimer.Tick += (_, _) =>
         {
             if (_viewModel.RefreshLocationsCommand.CanExecute(null))

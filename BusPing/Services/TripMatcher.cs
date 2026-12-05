@@ -24,7 +24,11 @@ public static class TripMatcher
     private const double MinMovingSpeedMps = 2;
 
     public static TripMatch? Match(
-        GtfsData data, VehiclePosition vehicle, string routeId, DateOnly serviceDate)
+        GtfsData data,
+        VehiclePosition vehicle,
+        string routeId,
+        DateOnly serviceDate,
+        double? bearingOverride = null)
     {
         if (vehicle.Latitude == 0 && vehicle.Longitude == 0)
         {
@@ -54,7 +58,7 @@ public static class TripMatcher
                 continue;
             }
 
-            var delta = vehicle.Bearing is { } bearing
+            var delta = (bearingOverride ?? vehicle.Bearing) is { } bearing
                 ? ShapeMatching.BearingDelta(bearing, projection.SegmentBearing)
                 : 0;
 

@@ -46,6 +46,11 @@
                                        FontAttributes="Bold" />
                                 <Label Text="{Binding RouteTitle}"
                                        FontSize="{StaticResource FontSm}" />
+                                <Label Text="{Binding DisplayName}"
+                                       IsVisible="{Binding HasCustomName}"
+                                       FontSize="13"
+                                       FontAttributes="Bold"
+                                       TextColor="{StaticResource AccentGreenDark}" />
                             </VerticalStackLayout>
 
                             <Label Text="{Binding BoardingLine}" FontSize="13" />

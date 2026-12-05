@@ -12,6 +12,8 @@ public sealed partial class RoutesViewModel : BaseViewModel
     private readonly IGtfsService _gtfs;
     private readonly ILiveVehicleService _live;
     private readonly SemaphoreSlim _locationsGate = new(1, 1);
+    private readonly Dictionary<string, TrackState> _tracks = new(StringComparer.Ordinal);
+
     private GtfsData? _data;
     private List<RouteItemViewModel> _allRoutes = [];
     private string _originName = string.Empty;
@@ -99,6 +101,7 @@ public sealed partial class RoutesViewModel : BaseViewModel
     {
         _data = null;
         _allRoutes = [];
+        _tracks.Clear();
         Routes.Clear();
         Directions.Clear();
         Departures.Clear();
@@ -112,23 +115,20 @@ public sealed partial class RoutesViewModel : BaseViewModel
     [RelayCommand]
     private async Task RefreshLocationsAsync()
     {
-        // Avoid two refreshes racing and duplicating the same buses.
         await _locationsGate.WaitAsync();
         try
         {
             CurrentLocations.Clear();
 
-        if (_data is null || SelectedRoute is null)
-        {
-            OnPropertyChanged(nameof(HasLocations));
-            OnPropertyChanged(nameof(HasNoLocations));
-            return;
-        }
+            if (_data is null || SelectedRoute is null)
+            {
+                NotifyLocations();
+                return;
+            }
 
-        try
-        {
             var vehicles = await _live.GetVehiclesAsync();
             var today = DateOnly.FromDateTime(DateTime.Now);
+            var now = DateTimeOffset.Now;
 
             foreach (var vehicle in vehicles.Where(v =>
                          RouteMatcher.Matches(
@@ -137,72 +137,65 @@ public sealed partial class RoutesViewModel : BaseViewModel
                              v.Route,
                              v.RouteId)))
             {
-                var trip = vehicle.TripId is { } tripId ? _data.FindTrip(tripId) : null;
-                trip ??= TripMatcher.Match(_data, vehicle, SelectedRoute.Route.Id, today)?.Trip;
+                var track = _tracks.GetValueOrDefault(vehicle.VehicleId);
 
-                // The selector above decides the direction shown here.
-                if (SelectedDirection is { } direction &&
-                    !string.IsNullOrEmpty(trip?.DirectionId) &&
-                    trip.DirectionId != direction.DirectionId)
+                // A derived bearing is more reliable than the GPS bearing when
+                // the bus is stopped or crawling in traffic.
+                double? movementBearing = null;
+                if (track is not null)
                 {
-                    continue;
+                    var moved = Geo.DistanceMeters(track.Lat, track.Lon, vehicle.Latitude, vehicle.Longitude);
+                    if (moved > 15)
+                    {
+                        movementBearing = Geo.Bearing(
+                            track.Lat, track.Lon, vehicle.Latitude, vehicle.Longitude);
+                    }
                 }
+
+                var effectiveBearing = movementBearing ?? track?.Bearing ?? vehicle.Bearing;
+                var speed = vehicle.SpeedMetersPerSecond ?? (vehicle.Speed ?? 0) / 3.6;
+
+                var trip = vehicle.TripId is { } tripId ? _data.FindTrip(tripId) : null;
+
+                if (trip is null)
+                {
+                    trip = TripMatcher.Match(
+                        _data, vehicle, SelectedRoute.Route.Id, today, effectiveBearing)?.Trip;
+
+                    // Hysteresis: while stopped, keep the previously established
+                    // direction instead of flipping to the opposite shape.
+                    if (trip is not null &&
+                        speed < 3 &&
+                        track?.DirectionId is { } cachedDirection &&
+                        trip.DirectionId != cachedDirection)
+                    {
+                        trip = _data.Trips.Values.FirstOrDefault(t =>
+                            t.RouteId == SelectedRoute.Route.Id &&
+                            t.DirectionId == cachedDirection) ?? trip;
+                    }
+                }
+
+                var directionId = trip?.DirectionId ?? track?.DirectionId ?? vehicle.DirectionId;
 
                 if (SelectedDirection is { } selected &&
-                    trip is null &&
-                    !string.IsNullOrEmpty(vehicle.DirectionId) &&
-                    vehicle.DirectionId != selected.DirectionId)
+                    directionId is not null &&
+                    directionId != selected.DirectionId)
                 {
                     continue;
                 }
 
-                var stopName = vehicle.Schedule?.StopName;
-                var atStop = false;
-
-                if (!string.IsNullOrEmpty(stopName))
+                _tracks[vehicle.VehicleId] = new TrackState
                 {
-                    var stop = _data.Stops.Values.FirstOrDefault(s => s.Name == stopName);
-                    atStop = stop is not null && Geo.DistanceMeters(stop, vehicle) <= 150;
-                }
-                else if (trip is not null)
-                {
-                    Stop? nearest = null;
-                    var best = double.MaxValue;
+                    Lat = vehicle.Latitude,
+                    Lon = vehicle.Longitude,
+                    Bearing = effectiveBearing,
+                    DirectionId = directionId,
+                    SeenAt = now,
+                };
 
-                    foreach (var call in _data.StopTimes(trip.Id))
-                    {
-                        if (_data.FindStop(call.StopId) is not { } stop)
-                        {
-                            continue;
-                        }
-
-                        var distance = Geo.DistanceMeters(stop, vehicle);
-                        if (distance < best)
-                        {
-                            best = distance;
-                            nearest = stop;
-                        }
-                    }
-
-                    if (nearest is not null)
-                    {
-                        stopName = nearest.Name;
-                        atStop = best <= 150;
-                    }
-                }
-
-                if (string.IsNullOrEmpty(stopName))
-                {
-                    var nearest = _data.Stops.Values
-                        .OrderBy(s => Geo.DistanceMeters(s, vehicle))
-                        .FirstOrDefault();
-
-                    if (nearest is not null)
-                    {
-                        stopName = nearest.Name;
-                        atStop = Geo.DistanceMeters(nearest, vehicle) <= 150;
-                    }
-                }
+                var (stopName, atStop) = trip is null
+                    ? LocateWithoutTrip(_data, vehicle)
+                    : LocateOnTrip(_data, trip, vehicle);
 
                 if (!string.IsNullOrEmpty(stopName))
                 {
@@ -212,19 +205,137 @@ public sealed partial class RoutesViewModel : BaseViewModel
                         stopName));
                 }
             }
+
+            foreach (var stale in _tracks.Where(t => now - t.Value.SeenAt > TimeSpan.FromMinutes(30))
+                         .Select(t => t.Key).ToList())
+            {
+                _tracks.Remove(stale);
+            }
         }
         catch (Exception ex)
         {
             StatusMessage = ex.Message;
             HasError = true;
         }
-        }
         finally
         {
-            OnPropertyChanged(nameof(HasLocations));
-            OnPropertyChanged(nameof(HasNoLocations));
+            NotifyLocations();
             _locationsGate.Release();
         }
+    }
+
+    private void NotifyLocations()
+    {
+        OnPropertyChanged(nameof(HasLocations));
+        OnPropertyChanged(nameof(HasNoLocations));
+    }
+
+    /// <summary>
+    /// Uses the operator's next stop when available, otherwise finds the first
+    /// stop ahead along the shape. Never picks a stop just behind the bus.
+    /// </summary>
+    private static (string? Name, bool AtStop) LocateOnTrip(
+        GtfsData data, Trip trip, VehiclePosition vehicle)
+    {
+        var calls = data.StopTimes(trip.Id);
+        if (calls.Count == 0)
+        {
+            return (null, false);
+        }
+
+        StopTime? next = null;
+        StopTime? current = null;
+
+        var scheduledId = vehicle.Schedule?.StopId;
+        if (!string.IsNullOrEmpty(scheduledId))
+        {
+            var index = calls.ToList().FindIndex(c => c.StopId == scheduledId);
+            if (index >= 0)
+            {
+                next = calls[index];
+                current = index > 0 ? calls[index - 1] : null;
+            }
+        }
+
+        if (next is null &&
+            !string.IsNullOrEmpty(vehicle.Schedule?.StopName))
+        {
+            var name = vehicle.Schedule.StopName;
+            var index = calls.ToList().FindIndex(c =>
+                string.Equals(data.FindStop(c.StopId)?.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (index >= 0)
+            {
+                next = calls[index];
+                current = index > 0 ? calls[index - 1] : null;
+            }
+        }
+
+        if (next is null &&
+            trip.ShapeId is { } shapeId &&
+            data.Shapes.TryGetValue(shapeId, out var shape) &&
+            ShapeMatching.Project(shape, vehicle.Latitude, vehicle.Longitude) is { } vehicleProjection)
+        {
+            for (var i = 0; i < calls.Count; i++)
+            {
+                var stop = data.FindStop(calls[i].StopId);
+                if (stop is null ||
+                    ShapeMatching.Project(shape, stop.Latitude, stop.Longitude) is not { } projection)
+                {
+                    continue;
+                }
+
+                if (projection.AlongMeters >= vehicleProjection.AlongMeters - 30)
+                {
+                    next = calls[i];
+                    current = i > 0 ? calls[i - 1] : null;
+                    break;
+                }
+            }
+
+            if (next is null)
+            {
+                next = calls[^1];
+                current = calls.Count > 1 ? calls[^2] : null;
+            }
+        }
+
+        if (next is null)
+        {
+            return (null, false);
+        }
+
+        var nextStop = data.FindStop(next.StopId);
+        var currentStop = current is null ? null : data.FindStop(current.StopId);
+
+        var atNext = nextStop is not null && Geo.DistanceMeters(nextStop, vehicle) <= 120;
+        var atCurrent = currentStop is not null && Geo.DistanceMeters(currentStop, vehicle) <= 120;
+
+        if (atNext)
+        {
+            return (nextStop!.Name, true);
+        }
+
+        if (atCurrent)
+        {
+            return (currentStop!.Name, true);
+        }
+
+        return (nextStop?.Name, false);
+    }
+
+    private static (string? Name, bool AtStop) LocateWithoutTrip(
+        GtfsData data, VehiclePosition vehicle)
+    {
+        var nearest = data.Stops.Values
+            .OrderBy(s => Geo.DistanceMeters(s, vehicle))
+            .FirstOrDefault();
+
+        if (nearest is null)
+        {
+            return (null, false);
+        }
+
+        return (nearest.Name, Geo.DistanceMeters(nearest, vehicle) <= 120);
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
@@ -418,5 +529,14 @@ public sealed partial class RoutesViewModel : BaseViewModel
         }
 
         RoutesListHeight = Math.Clamp(filtered.Count * 62, 62, 200);
+    }
+
+    private sealed class TrackState
+    {
+        public double Lat { get; init; }
+        public double Lon { get; init; }
+        public double? Bearing { get; init; }
+        public string? DirectionId { get; init; }
+        public DateTimeOffset SeenAt { get; init; }
     }
 }

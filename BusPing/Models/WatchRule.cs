@@ -37,6 +37,9 @@ public sealed class WatchRule
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Name { get; set; } = string.Empty;
 
+    /// <summary>True when the user typed a name instead of using the default.</summary>
+    public bool NameIsCustom { get; set; }
+
     /// <summary>GTFS route id, e.g. "1".</summary>
     public string RouteId { get; set; } = string.Empty;
 

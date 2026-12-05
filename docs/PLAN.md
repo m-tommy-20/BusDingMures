@@ -621,6 +621,11 @@ Working and building (`net10.0-android`):
   incoming run and on trip. The card title is `Line X : Origin → Destination`,
   disabled watches are hidden, and the list refreshes on pull-down or once a
   minute.
+- Routes live tracking: uses the operator's next stop when available and the
+  first stop ahead on the shape otherwise, derives a bearing from movement,
+  keeps the last direction while the bus is stopped, and refreshes every 10 s.
+- Watch names: a user-typed name is shown on the cards; auto-generated names
+  are not repeated under the line/direction title.
 - Background watching lives in Settings; the foreground notification is
   static (Android requires it for a foreground service) and no longer updates
   on every poll. The developer section can hide itself again, gates the

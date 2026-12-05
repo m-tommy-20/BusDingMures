@@ -54,6 +54,11 @@
                                     <Label Text="{Binding RouteTitle}"
                                            FontFamily="{StaticResource FontSemibold}"
                                            FontSize="{StaticResource FontSm}" />
+                                    <Label Text="{Binding DisplayName}"
+                                           IsVisible="{Binding HasCustomName}"
+                                           FontFamily="{StaticResource FontSemibold}"
+                                           FontSize="{StaticResource FontSm}"
+                                           TextColor="{StaticResource AccentGreenDark}" />
                                     <Label Text="{Binding StatusTitle}"
                                            IsVisible="{Binding ShowStatusTitle}"
                                            FontFamily="{StaticResource FontSemibold}"

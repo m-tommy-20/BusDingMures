@@ -792,9 +792,11 @@ public sealed partial class WatchEditorViewModel : BaseViewModel, IQueryAttribut
         }
 
         var watch = _existing ?? new WatchRule();
-        watch.Name = string.IsNullOrWhiteSpace(Name)
-            ? $"Line {SelectedRoute.ShortName} → {SelectedDirection.Label.TrimStart('→', ' ')}"
-            : Name.Trim();
+        var customName = !string.IsNullOrWhiteSpace(Name);
+        watch.NameIsCustom = customName;
+        watch.Name = customName
+            ? Name.Trim()
+            : $"Line {SelectedRoute.ShortName} → {SelectedDirection.Label.TrimStart('→', ' ')}";
         watch.RouteId = SelectedRoute.Id;
         watch.RouteShortName = SelectedRoute.ShortName;
         watch.DirectionId = SelectedDirection.DirectionId;
