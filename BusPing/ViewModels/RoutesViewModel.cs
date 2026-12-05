@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Text.Json;
 using BusPing.Models;
 using BusPing.Services;
 using BusPing.Services.Interfaces;
@@ -13,6 +14,9 @@ public sealed partial class RoutesViewModel : BaseViewModel
     private readonly ILiveVehicleService _live;
     private readonly SemaphoreSlim _locationsGate = new(1, 1);
     private readonly Dictionary<string, TrackState> _tracks = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _directionHints = new(StringComparer.Ordinal);
+
+    private const string DirectionHintsKey = "routes.directionHints";
 
     private GtfsData? _data;
     private List<RouteItemViewModel> _allRoutes = [];
@@ -23,6 +27,32 @@ public sealed partial class RoutesViewModel : BaseViewModel
         _gtfs = gtfs;
         _live = live;
         Title = "Routes";
+        LoadDirectionHints();
+    }
+
+    private void LoadDirectionHints()
+    {
+        var json = Preferences.Get(DirectionHintsKey, string.Empty);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return;
+        }
+
+        try
+        {
+            var loaded = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
+            if (loaded is not null)
+            {
+                foreach (var hint in loaded)
+                {
+                    _directionHints[hint.Key] = hint.Value;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            // Ignore a corrupt hint cache.
+        }
     }
 
     public string Title { get; }
@@ -135,6 +165,7 @@ public sealed partial class RoutesViewModel : BaseViewModel
             var vehicles = await _live.GetVehiclesAsync();
             var today = DateOnly.FromDateTime(DateTime.Now);
             var now = DateTimeOffset.Now;
+            var hintsChanged = false;
 
             // Build the new list first; the visible list is only replaced once
             // it is complete, so it never blanks out during a refresh.
@@ -155,7 +186,7 @@ public sealed partial class RoutesViewModel : BaseViewModel
                 if (track is not null)
                 {
                     var moved = Geo.DistanceMeters(track.Lat, track.Lon, vehicle.Latitude, vehicle.Longitude);
-                    if (moved > 15)
+                    if (moved > 10)
                     {
                         movementBearing = Geo.Bearing(
                             track.Lat, track.Lon, vehicle.Latitude, vehicle.Longitude);
@@ -165,27 +196,61 @@ public sealed partial class RoutesViewModel : BaseViewModel
                 var effectiveBearing = movementBearing ?? track?.Bearing ?? vehicle.Bearing;
                 var speed = vehicle.SpeedMetersPerSecond ?? (vehicle.Speed ?? 0) / 3.6;
 
+                var geometry = TripMatcher.Match(
+                    _data, vehicle, SelectedRoute.Route.Id, today, effectiveBearing);
+
                 var trip = vehicle.TripId is { } tripId ? _data.FindTrip(tripId) : null;
+
+                // A confirmed trip can be stale (the operator reuses trip ids).
+                // When the bus is moving and its geometry clearly belongs to the
+                // other direction, trust the geometry.
+                if (trip is not null &&
+                    geometry is not null &&
+                    (movementBearing is not null || speed >= 2) &&
+                    geometry.Trip.DirectionId != trip.DirectionId &&
+                    geometry.BearingDelta < 35 &&
+                    geometry.DistanceMeters < 80)
+                {
+                    trip = geometry.Trip;
+                }
 
                 if (trip is null)
                 {
-                    trip = TripMatcher.Match(
-                        _data, vehicle, SelectedRoute.Route.Id, today, effectiveBearing)?.Trip;
+                    trip = geometry?.Trip;
 
-                    // Hysteresis: while stopped, keep the previously established
-                    // direction instead of flipping to the opposite shape.
-                    if (trip is not null &&
-                        speed < 3 &&
-                        track?.DirectionId is { } cachedDirection &&
-                        trip.DirectionId != cachedDirection)
+                    if (movementBearing is null)
                     {
-                        trip = _data.Trips.Values.FirstOrDefault(t =>
-                            t.RouteId == SelectedRoute.Route.Id &&
-                            t.DirectionId == cachedDirection) ?? trip;
+                        // At a terminus, prefer the direction that starts there.
+                        if (DirectionAtTerminus(_data, SelectedRoute.Route.Id, vehicle) is { } terminusDirection)
+                        {
+                            trip = TripForDirection(terminusDirection) ?? trip;
+                        }
+                        else
+                        {
+                            // Otherwise keep the known direction for this bus
+                            // instead of flipping between overlapping shapes.
+                            var remembered = track?.DirectionId ??
+                                             _directionHints.GetValueOrDefault(vehicle.VehicleId);
+
+                            if (trip is not null &&
+                                remembered is not null &&
+                                trip.DirectionId != remembered)
+                            {
+                                trip = TripForDirection(remembered) ?? trip;
+                            }
+                        }
                     }
                 }
 
                 var directionId = trip?.DirectionId ?? track?.DirectionId ?? vehicle.DirectionId;
+
+                if (movementBearing is not null &&
+                    directionId is not null &&
+                    _directionHints.GetValueOrDefault(vehicle.VehicleId) != directionId)
+                {
+                    _directionHints[vehicle.VehicleId] = directionId;
+                    hintsChanged = true;
+                }
 
                 if (SelectedDirection is { } selected &&
                     directionId is not null &&
@@ -223,6 +288,11 @@ public sealed partial class RoutesViewModel : BaseViewModel
             }
 
             await MainThread.InvokeOnMainThreadAsync(() => CurrentLocations = items);
+
+            if (hintsChanged)
+            {
+                Preferences.Set(DirectionHintsKey, JsonSerializer.Serialize(_directionHints));
+            }
         }
         catch (Exception ex)
         {
@@ -234,6 +304,11 @@ public sealed partial class RoutesViewModel : BaseViewModel
             _locationsGate.Release();
         }
     }
+
+    /// <summary>First trip of a direction, used for stop progression display.</summary>
+    private Trip? TripForDirection(string directionId) =>
+        _data?.Trips.Values.FirstOrDefault(t =>
+            t.RouteId == SelectedRoute?.Route.Id && t.DirectionId == directionId);
 
     /// <summary>
     /// Uses the operator's next stop when available, otherwise finds the first
@@ -341,6 +416,27 @@ public sealed partial class RoutesViewModel : BaseViewModel
         }
 
         return (nearest.Name, Geo.DistanceMeters(nearest, vehicle) <= 120);
+    }
+
+    /// <summary>Direction whose first stop the vehicle is sitting at.</summary>
+    private static string? DirectionAtTerminus(
+        GtfsData data, string routeId, VehiclePosition vehicle)
+    {
+        foreach (var trip in data.Trips.Values.Where(t => t.RouteId == routeId))
+        {
+            var first = data.StopTimes(trip.Id).FirstOrDefault();
+            if (first is null || data.FindStop(first.StopId) is not { } stop)
+            {
+                continue;
+            }
+
+            if (Geo.DistanceMeters(stop, vehicle) <= 120)
+            {
+                return trip.DirectionId;
+            }
+        }
+
+        return null;
     }
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
