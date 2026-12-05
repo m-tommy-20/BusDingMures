@@ -179,18 +179,17 @@ public sealed partial class RoutesViewModel : BaseViewModel
                              v.RouteId)))
             {
                 var track = _tracks.GetValueOrDefault(vehicle.VehicleId);
+                var moved = track is null
+                    ? 0
+                    : Geo.DistanceMeters(track.Lat, track.Lon, vehicle.Latitude, vehicle.Longitude);
 
                 // A derived bearing is more reliable than the GPS bearing when
                 // the bus is stopped or crawling in traffic.
                 double? movementBearing = null;
-                if (track is not null)
+                if (moved > 10)
                 {
-                    var moved = Geo.DistanceMeters(track.Lat, track.Lon, vehicle.Latitude, vehicle.Longitude);
-                    if (moved > 10)
-                    {
-                        movementBearing = Geo.Bearing(
-                            track.Lat, track.Lon, vehicle.Latitude, vehicle.Longitude);
-                    }
+                    movementBearing = Geo.Bearing(
+                        track!.Lat, track.Lon, vehicle.Latitude, vehicle.Longitude);
                 }
 
                 var effectiveBearing = movementBearing ?? track?.Bearing ?? vehicle.Bearing;
@@ -199,62 +198,86 @@ public sealed partial class RoutesViewModel : BaseViewModel
                 var geometry = TripMatcher.Match(
                     _data, vehicle, SelectedRoute.Route.Id, today, effectiveBearing);
 
-                var trip = vehicle.TripId is { } tripId ? _data.FindTrip(tripId) : null;
+                var exactTrip = vehicle.TripId is { } tripId ? _data.FindTrip(tripId) : null;
+                var candidateTrip = exactTrip ?? geometry?.Trip;
 
-                // A confirmed trip can be stale (the operator reuses trip ids).
-                // When the bus is moving and its geometry clearly belongs to the
-                // other direction, trust the geometry.
-                if (trip is not null &&
+                // A confirmed trip can be stale; a moving bus whose geometry
+                // clearly belongs to the other direction wins.
+                if (exactTrip is not null &&
                     geometry is not null &&
-                    (movementBearing is not null || speed >= 2) &&
-                    geometry.Trip.DirectionId != trip.DirectionId &&
+                    movementBearing is not null &&
+                    moved >= 25 &&
+                    geometry.Trip.DirectionId != exactTrip.DirectionId &&
                     geometry.BearingDelta < 35 &&
                     geometry.DistanceMeters < 80)
                 {
-                    trip = geometry.Trip;
+                    candidateTrip = geometry.Trip;
                 }
 
-                if (trip is null)
+                var candidateDirection = candidateTrip?.DirectionId;
+                var terminusDirection = DirectionAtTerminus(
+                    _data, SelectedRoute.Route.Id, vehicle);
+
+                var currentDirection = track?.DirectionId;
+                var pendingDirection = track?.PendingDirectionId;
+                var pendingCount = track?.PendingCount ?? 0;
+                string? chosenDirection;
+
+                if (currentDirection is null)
                 {
-                    trip = geometry?.Trip;
+                    chosenDirection = terminusDirection ?? candidateDirection ?? vehicle.DirectionId
+                        ?? _directionHints.GetValueOrDefault(vehicle.VehicleId);
+                }
+                else if (terminusDirection is not null && terminusDirection != currentDirection)
+                {
+                    // The bus is at the first stop of another direction: that is
+                    // the turnaround, so the direction changes immediately.
+                    chosenDirection = terminusDirection;
+                    pendingDirection = null;
+                    pendingCount = 0;
+                }
+                else if (candidateDirection is null || candidateDirection == currentDirection)
+                {
+                    chosenDirection = candidateDirection ?? currentDirection;
+                    pendingDirection = null;
+                    pendingCount = 0;
+                }
+                else if (movementBearing is not null &&
+                         moved >= 25 &&
+                         geometry is not null &&
+                         geometry.BearingDelta < 35)
+                {
+                    // A direction change mid-route must be confirmed twice in a
+                    // row; single noisy samples are ignored.
+                    pendingCount = pendingDirection == candidateDirection ? pendingCount + 1 : 1;
+                    pendingDirection = candidateDirection;
 
-                    if (movementBearing is null)
+                    if (pendingCount >= 2)
                     {
-                        // At a terminus, prefer the direction that starts there.
-                        if (DirectionAtTerminus(_data, SelectedRoute.Route.Id, vehicle) is { } terminusDirection)
-                        {
-                            trip = TripForDirection(terminusDirection) ?? trip;
-                        }
-                        else
-                        {
-                            // Otherwise keep the known direction for this bus
-                            // instead of flipping between overlapping shapes.
-                            var remembered = track?.DirectionId ??
-                                             _directionHints.GetValueOrDefault(vehicle.VehicleId);
-
-                            if (trip is not null &&
-                                remembered is not null &&
-                                trip.DirectionId != remembered)
-                            {
-                                trip = TripForDirection(remembered) ?? trip;
-                            }
-                        }
+                        chosenDirection = candidateDirection;
+                        pendingDirection = null;
+                        pendingCount = 0;
+                    }
+                    else
+                    {
+                        chosenDirection = currentDirection;
                     }
                 }
-
-                var directionId = trip?.DirectionId ?? track?.DirectionId ?? vehicle.DirectionId;
-
-                if (movementBearing is not null &&
-                    directionId is not null &&
-                    _directionHints.GetValueOrDefault(vehicle.VehicleId) != directionId)
+                else
                 {
-                    _directionHints[vehicle.VehicleId] = directionId;
+                    chosenDirection = currentDirection;
+                }
+
+                if (chosenDirection is not null &&
+                    _directionHints.GetValueOrDefault(vehicle.VehicleId) != chosenDirection)
+                {
+                    _directionHints[vehicle.VehicleId] = chosenDirection;
                     hintsChanged = true;
                 }
 
                 if (SelectedDirection is { } selected &&
-                    directionId is not null &&
-                    directionId != selected.DirectionId)
+                    chosenDirection is not null &&
+                    chosenDirection != selected.DirectionId)
                 {
                     continue;
                 }
@@ -264,9 +287,17 @@ public sealed partial class RoutesViewModel : BaseViewModel
                     Lat = vehicle.Latitude,
                     Lon = vehicle.Longitude,
                     Bearing = effectiveBearing,
-                    DirectionId = directionId,
+                    DirectionId = chosenDirection,
+                    PendingDirectionId = pendingDirection,
+                    PendingCount = pendingCount,
                     SeenAt = now,
                 };
+
+                var trip = chosenDirection is null
+                    ? candidateTrip
+                    : exactTrip?.DirectionId == chosenDirection
+                        ? exactTrip
+                        : TripForDirection(chosenDirection) ?? candidateTrip;
 
                 var (stopName, atStop) = trip is null
                     ? LocateWithoutTrip(_data, vehicle)
@@ -638,6 +669,8 @@ public sealed partial class RoutesViewModel : BaseViewModel
         public double Lon { get; init; }
         public double? Bearing { get; init; }
         public string? DirectionId { get; init; }
+        public string? PendingDirectionId { get; init; }
+        public int PendingCount { get; init; }
         public DateTimeOffset SeenAt { get; init; }
     }
 }
